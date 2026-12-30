@@ -436,23 +436,51 @@ function firstPlaybackBall(){
  }
  return{x:50,y:50};
 }
+// MATCH PLAYBACK: plays exactly what was drawn. Runs happen together with the pass they set up.
+let run={sig:"",phases:[],start:null,end:"",from:null};
+const spot=o=>({x:o.x,y:o.y});
+function boardState(){return{players:players.map(spot),opps:opps.map(spot),ball:{...ballPos}}}
+function putBoard(b){
+ players.forEach((p,i)=>{if(b.players[i]){Object.assign(p,b.players[i]);renderPlayer(p)}});
+ opps.forEach((o,i)=>{if(b.opps[i]){Object.assign(o,b.opps[i]);renderOpp(o)}});
+ setBall(b.ball.x,b.ball.y);
+}
+function buildPhases(){
+ const phases=[];let runs=[];
+ for(const a of sequence){
+  if(a.type==="run")runs.push(a);
+  else{phases.push({runs,act:a});runs=[]}
+ }
+ if(runs.length){
+  const last=phases[phases.length-1];
+  if(last&&!runs.some(r=>last.runs.some(q=>q.i===r.i)))last.runs.push(...runs);
+  else phases.push({runs,act:null});
+ }
+ return phases;
+}
 function play(){
  ensureBoardIntegrity();
- if(playing){playing=false;cancelAnimationFrame(raf);msg("PLAY PAUSED • tap PLAY to resume");return}
+ if(playing){playing=false;cancelAnimationFrame(raf);msg("PAUSED • tap PLAY to resume");return}
  if(!sequence.length){
   if(window.WealdstoneAIDecision?.scan) window.WealdstoneAIDecision.scan();
   const receiver=players.reduce((best,p)=>{const d=Math.hypot(p.x-ballPos.x,p.y-ballPos.y);return !best||d<best.d?{p,d}:best},null)?.p;
   if(!receiver){msg("ADD A PLAYER TO START");return}
   createSmartPattern(receiver);
   if(!sequence.length){msg("BUILD A PLAY FIRST");return}
-  msg("SMART PLAY BUILT • PLAYING");
  }
- if(playIndex>=sequence.length){playIndex=0}
- playing=true;
- if(playIndex===0){returnQueue=[];const b=firstPlaybackBall();setBall(b.x,b.y)}
- const firstStep=sequence[playIndex];
- msg("▶ PLAY • "+(playIndex+1)+"/"+sequence.length+" • "+(firstStep.type==="pass"?"PASS → RECEIVE":firstStep.type==="run"?"RUN → SUPPORT":"BALL"));
- runStep()
+ const sig=JSON.stringify(sequence);
+ const resume=run.sig===sig&&playIndex>0&&playIndex<run.phases.length&&run.from;
+ if(resume){putBoard(run.from)}
+ else{
+  // Replaying an untouched board goes back to where the play began.
+  if(run.sig===sig&&run.start&&run.end===JSON.stringify(boardState()))putBoard(run.start);
+  run={sig,phases:buildPhases(),start:null,end:"",from:null};
+  const placed=new Set();
+  sequence.forEach(a=>{if(a.type==="run"&&players[a.i]&&!placed.has(a.i)){placed.add(a.i);players[a.i].x=a.x1;players[a.i].y=a.y1;renderPlayer(players[a.i])}});
+  const b=firstPlaybackBall();setBall(b.x,b.y);
+  run.start=boardState();playIndex=0;
+ }
+ clearSolutionVisuals();playing=true;runStep();
 }
 function finishQueuedReturns(done){
  // Playback is a rehearsal, not a reset. Keep players at their coached
@@ -690,128 +718,54 @@ function replanContinuation(receiver,rx,ry){
 }
 function runStep(){
  if(!playing)return;
- if(playIndex>=sequence.length){
-  finishQueuedReturns(()=>{
-   playing=false;persist();updateTimeline();clearSolutionVisuals();msg("PLAY COMPLETE • "+sequence.length+" actions");playIndex=0;
-  });
-  return;
+ const phase=run.phases[playIndex];
+ if(!phase){
+  playing=false;playIndex=0;run.from=null;run.end=JSON.stringify(boardState());
+  players.forEach(p=>p.el.classList.remove("running","receiving"));
+  msg("PLAY COMPLETE • tap PLAY to watch again");return;
  }
- const a=sequence[playIndex];
- msg("PLAYING • "+(playIndex+1)+"/"+sequence.length+" • "+(a.type==="pass"?"PASS & RECEIVE":a.type==="run"?"TIMED RUN":"BALL"));
-
- // A run immediately before a pass to the same player is treated as a coached
- // timed receiving action: the player attacks the space, then the ball arrives.
- if(a.type==="run"){
-  const p=players[a.i];
-  const following=sequence[playIndex+1];
-  if(p){
-   const homeX=Number.isFinite(p.x)?p.x:a.x1;
-   const homeY=Number.isFinite(p.y)?p.y:a.y1;
-   const targetX=Number.isFinite(a.x2)?a.x2:homeX;
-   const targetY=Number.isFinite(a.y2)?a.y2:homeY;
-   const paired=following&&following.type==="pass"&&following.receiver===p.i;
-   const duration=paired?760:650;
-   p.el.classList.add("running");
-   // Football movement: accelerate into space, curve off the defender's line,
-   // then decelerate into the receiving position instead of sliding robotically.
-   const dx=targetX-homeX,dy=targetY-homeY;
-   const len=Math.hypot(dx,dy)||1;
-   const nx=-dy/len,ny=dx/len;
-   // Practical movement: curve away from the nearest defender rather than using
-   // the same canned bend for every run. This makes the run react to the live press.
-   const nearestOpp=opps.map(o=>({o,d:Math.hypot(o.x-p.x,o.y-p.y)})).sort((a,b)=>a.d-b.d)[0];
-   let curve=Math.min(4.5,len*.14)*(p.x<50?-1:1);
-   if(nearestOpp&&nearestOpp.d<22){
-    const awayX=p.x-nearestOpp.o.x,awayY=p.y-nearestOpp.o.y;
-    const cross=dx*awayY-dy*awayX;
-    const liveSide=cross>=0?1:-1;
-    curve=Math.min(6.5,len*.2)*liveSide;
-   }
-   animate(duration,t=>{
-    const e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-    const bend=Math.sin(Math.PI*t)*curve;
-    p.x=homeX+dx*e+nx*bend;
-    p.y=homeY+dy*e+ny*bend;
-    renderPlayer(p);
-    // Receiver shows intent before the ball arrives, then settles naturally.
-    if(paired&&t>.45)p.el.classList.add("receiving");
-   },()=>{
-    p.el.classList.remove("running");
-    p.el.classList.remove("receiving");
-    const nextPass=following&&following.type==="pass";
-    const holdsForNext=nextPass&&Math.hypot((following.x1||0)-p.x,(following.y1||0)-p.y)<6;
-    if(holdsForNext){
-     // Hold the player at the coached receiving position for the next action.
-     // Do not queue an automatic return; PLAY must never reset the rehearsal.
-     next();
-    }else{
-     // Keep deliberate movement visible rather than snapping the player home.
-     next();
-    }
-   });
-  }else next();
- }else if(a.type==="pass"){
-  const sx=Number.isFinite(a.x1)?a.x1:ballPos.x;
-  const sy=Number.isFinite(a.y1)?a.y1:ballPos.y;
-  const receiver=(Number.isInteger(a.receiver)?players[a.receiver]:null)||players.reduce((best,p)=>{
-   const d=Math.hypot(p.x-(Number.isFinite(a.x2)?a.x2:sx),p.y-(Number.isFinite(a.y2)?a.y2:sy));
-   return !best||d<best.d?{p,d}:best
-  },null)?.p;
-  const receiveX=receiver?receiver.x:(Number.isFinite(a.x2)?a.x2:sx);
-  const receiveY=receiver?receiver.y:(Number.isFinite(a.y2)?a.y2:sy);
-  const startRX=receiver?receiver.x:receiveX;
-  const startRY=receiver?receiver.y:receiveY;
-  setBall(sx,sy);
+ run.from=boardState();
+ const movers=phase.runs.filter(r=>players[r.i]).map(r=>{const p=players[r.i];return{p,x0:p.x,y0:p.y,x1:r.x2,y1:r.y2}});
+ const endOf=p=>{const m=movers.find(q=>q.p===p);return m?{x:m.x1,y:m.y1}:spot(p)};
+ const act=phase.act,from={...ballPos};
+ let to=null,receiver=null;
+ if(act?.type==="pass"){
+  receiver=Number.isInteger(act.receiver)?players[act.receiver]:null;
+  if(!receiver){
+   const near=players.map(p=>({p,d:Math.hypot(endOf(p).x-act.x2,endOf(p).y-act.y2)})).sort((a,b)=>a.d-b.d)[0];
+   if(near&&near.d<9)receiver=near.p;
+  }
+  to=receiver?endOf(receiver):{x:act.x2,y:act.y2};
+ }else if(act?.type==="ball")to={x:act.x,y:act.y};
+ // A player who has the ball and runs takes it with him.
+ const carrier=movers.find(m=>Math.hypot(m.x0-from.x,m.y0-from.y)<4&&m.p!==receiver);
+ const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.4);
+ const runTime=movers.length?Math.max(...movers.map(m=>clamp(gap({x:m.x0,y:m.y0},{x:m.x1,y:m.y1})*28,600,1600))):0;
+ const passTime=to?clamp(gap(from,to)*13,350,1000):0;
+ const total=Math.max(runTime,passTime+(carrier?500:movers.length?150:0),300);
+ const release=to?total-passTime:total;
+ // Opposition shuffle towards the ball; the nearest one presses it.
+ const target=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
+ const presser=opps.map(o=>({o,d:gap(o,target)})).sort((a,b)=>a.d-b.d)[0]?.o;
+ const shift=opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
+ const ease=t=>.5-Math.cos(Math.PI*t)/2;
+ movers.forEach(m=>m.p.el.classList.add("running"));
+ msg("▶ PLAY • "+(playIndex+1)+"/"+run.phases.length+" • "+(act?.type==="pass"?(movers.length?"MOVE & PASS":"PASS"):act?"BALL":"RUN"));
+ let origin=null;
+ animate(total,t=>{
+  const now=t*total;
+  movers.forEach(m=>{const k=ease(clamp(now/Math.max(total*.6,Math.min(total,runTime)),0,1));m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
+  shift.forEach(q=>{const k=ease(t);q.o.x=q.x0+(q.x1-q.x0)*k;q.o.y=q.y0+(q.y1-q.y0)*k;renderOpp(q.o)});
+  if(to&&now>=release){
+   if(!origin)origin=carrier?{x:carrier.p.x,y:carrier.p.y}:from;
+   const k=clamp((now-release)/passTime,0,1),e=1-Math.pow(1-k,1.6);
+   setBall(origin.x+(to.x-origin.x)*e,origin.y+(to.y-origin.y)*e);
+  }else if(carrier)setBall(carrier.p.x,carrier.p.y);
+ },()=>{
+  players.forEach(p=>p.el.classList.remove("running","receiving"));
   if(receiver)receiver.el.classList.add("receiving");
-  // A receiver should not stand and wait for the pass. In the final phase of
-  // the flight, move a small amount onto the ball's line so the pass feels
-  // received in stride rather than magnetised to a static player.
-  const distance=Math.hypot(receiveX-sx,receiveY-sy);
-  const duration=clamp(330+distance*7.2,400,720);
-  animate(duration,t=>{
-   const e=1-Math.pow(1-t,2);
-   let bx=sx+(receiveX-sx)*e,by=sy+(receiveY-sy)*e;
-   if(receiver&&t>.48){
-    const approach=Math.min(1,(t-.48)/.52);
-    const ease=approach<.5?2*approach*approach:1-Math.pow(-2*approach+2,2)/2;
-    const ax=receiveX-sx,ay=receiveY-sy;
-    const len=Math.hypot(ax,ay)||1;
-    const move=Math.min(2.8,distance*.08)*ease;
-    receiver.x=clamp(startRX+(ax/len)*move,4,96);
-    receiver.y=clamp(startRY+(ay/len)*move,4,96);
-    renderPlayer(receiver);
-    bx=receiver.x;by=receiver.y;
-   }
-   setBall(bx,by);
-  },()=>{
-   setBall(receiver?receiver.x:receiveX,receiver?receiver.y:receiveY);
-   if(receiver)receiver.el.classList.remove("receiving");
-   settleReceiver(receiver?receiver.x:receiveX,receiver?receiver.y:receiveY);
-   reactPress(receiver?receiver.x:receiveX,receiver?receiver.y:receiveY,()=>{
-    const rx=receiver?receiver.x:receiveX, ry=receiver?receiver.y:receiveY;
-    // Refresh the AI from the live board after the press/recovery has settled.
-    // This prevents the play engine from acting on a stale recommendation.
-    if(window.WealdstoneAIDecision?.scan) window.WealdstoneAIDecision.scan();
-    const aiSolution=coachDecision(receiver,rx,ry);
-    const pressureNow=opps.map(o=>Math.hypot(o.x-rx,o.y-ry)).sort((a,b)=>a-b)[0]||99;
-    const intel=window.__pressIntel?.level||"LOW";
-    const fallback=intel==="HIGH"?"BOUNCE":intel==="MEDIUM"&&players.some(p=>p!==receiver&&p.y<ry-7)?"THIRD-MAN":pressureNow>28&&players.some(p=>p!==receiver&&(p.x<22||p.x>78))?"SWITCH":"PLAY THROUGH";
-    const solution=aiSolution||fallback;
-    msg("RECEIVE • SCAN • "+solution+" • CONTINUE");
-    replanContinuation(receiver,rx,ry);
-    executeCoachSolution(solution,receiver,rx,ry,next);
-   });
-  });
- }else if(a.type==="ball"){
-  const sx=ballPos.x,sy=ballPos.y;
-  const ex=Number.isFinite(a.x)?a.x:sx;
-  const ey=Number.isFinite(a.y)?a.y:sy;
-  animate(450,t=>setBall(sx+(ex-sx)*t,sy+(ey-sy)*t),()=>{
-   setBall(ex,ey);
-   settleReceiver(ex,ey);
-   finishQueuedReturns(next);
-  });
- }else next()
+  setTimeout(()=>{receiver?.el.classList.remove("receiving");next()},220/playbackSpeed);
+ });
 }
 function animate(ms,fn,done){ms=ms/playbackSpeed;
  const st=performance.now();
