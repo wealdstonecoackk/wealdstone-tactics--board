@@ -123,8 +123,8 @@
       document.getElementById("aiReason").textContent=reason;
       document.getElementById("aiConfidence").textContent=confidence+"% CONFIDENCE";
       document.getElementById("aiPressure").textContent=opp.length?pressurePct+"%":"OPEN";
-      document.getElementById("aiSupport").textContent=support?"#"+(support.i+1):"—";
-      document.getElementById("aiFree").textContent=free&&(!opp.length||free.space>pitchW*.2)?"#"+(free.i+1):"—";
+      document.getElementById("aiSupport").textContent=support?"#"+(window.shirtNumber?.(support.i)??support.i+1):"—";
+      document.getElementById("aiFree").textContent=free&&(!opp.length||free.space>pitchW*.2)?"#"+(window.shirtNumber?.(free.i)??free.i+1):"—";
       window.__wealdstoneAIDecision={choice,confidence,pressurePct,receiver:receiver.i,support:support?.i??null,free:free?.i??null,plan};
     }
 

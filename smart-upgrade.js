@@ -102,8 +102,8 @@
       const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value};
       set("aiChoice",choice);set("aiReason",reason);set("aiConfidence",confidence+"% CONFIDENCE");
       set("aiPressure",opp.length?pressurePct+"%":"OPEN");
-      set("aiSupport",support?"#"+(support.i+1):"—");
-      set("aiFree",free&&(!opp.length||free.space>W*.2)?"#"+(free.i+1):"—");
+      set("aiSupport",support?"#"+(window.shirtNumber?.(support.i)??support.i+1):"—");
+      set("aiFree",free&&(!opp.length||free.space>W*.2)?"#"+(window.shirtNumber?.(free.i)??free.i+1):"—");
     }
 
     // Preserve the existing AI API. Smart Upgrade owns only the scan decision.

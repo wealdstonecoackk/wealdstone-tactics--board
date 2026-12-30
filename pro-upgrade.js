@@ -25,6 +25,7 @@
       .tools button{min-height:44px}
       .status{font-weight:800;letter-spacing:.2px}
       .press-key{opacity:.9}
+      #playersLayer>.player .nm{z-index:5;top:50px;padding:1px 4px;border-radius:4px;background:#000c;line-height:1.3}
       /* BOARD UTILITIES: keep the real engine controls visible, compact and touch-safe */
       .actions.bottom{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px;padding:7px;border:1px solid #303943;border-radius:12px;background:#11171e;box-shadow:inset 0 1px 0 #ffffff08}
       .actions.bottom button{min-height:38px;padding:6px 4px;font-size:9px;border-color:#343e49;background:#171e26}
@@ -68,14 +69,14 @@
         <button data-pro-id="record" class="primary">⏺ RECORD</button><button data-pro-id="play" class="primary">▶ PLAY</button><button data-pro-id="stop">⏹ STOP</button>
         <button data-pro-id="clear">🧹 CLEAR</button><button data-pro-id="undo">↶ UNDO</button><button data-pro-id="redo">↷ REDO</button>
         <button data-pro-id="formationMenu">📐 FORMATIONS</button><button data-pro-id="smartMenu">⚡ SMART PLAY</button>
-        <button data-pro-id="myPlays">📂 MY PLAYS</button>
+        <button data-pro-id="myPlays">📂 MY PLAYS</button><button data-pro-id="teamSheet">👥 STARTING XI</button>
       </div>
       <div class="pro-ai" id="proAiPanel" hidden><div class="pro-ai-head"><strong>🧠 COACH INTELLIGENCE</strong><span id="proAiScore">SCAN</span></div><div id="proAiAdvice"></div></div>
       <div class="pro-progress"><span class="on">✓ SETUP</span><span class="on">✓ BUILD</span><span>● REHEARSE</span><span>● SAVE</span><span>● SHARE</span></div>
       <div class="pro-ai-note" style="margin-top:7px"><b>WORKFLOW:</b> Plan → Build → Rehearse → Save → Share</div>`;
     wrap.insertBefore(shell,anchor);
 
-    const click=id=>{if(id==="myPlays"){window.openMyPlays?.();return;}const el=document.getElementById(id);if(el)el.click();};
+    const click=id=>{if(id==="teamSheet"){window.openTeamSheet?.();return;}if(id==="myPlays"){window.openMyPlays?.();return;}const el=document.getElementById(id);if(el)el.click();};
     shell.querySelectorAll("[data-pro-id]").forEach(b=>b.addEventListener("click",()=>{click(b.dataset.proId);}));
     shell.querySelectorAll("[data-pro]").forEach(b=>b.addEventListener("click",()=>{
       const a=b.dataset.pro;

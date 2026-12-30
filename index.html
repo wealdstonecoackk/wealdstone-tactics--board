@@ -87,6 +87,32 @@ let formation="433",tool="select",players=[],opps=[],arrows=[],history=[],redoSt
 let names=Array.from({length:11},(_,i)=>"Player "+(i+1));
 const key="wealdstone_pro_coach_v8";
 let boardBooted=false;
+const teamKey="wealdstone_team_v1";
+let numbers=Array.from({length:11},(_,i)=>String(i+1));
+try{const t=JSON.parse(localStorage.getItem(teamKey)||"null");if(t&&t.names?.length===11&&t.numbers?.length===11){names=t.names.map(String);numbers=t.numbers.map(String)}}catch(_){}
+function shirt(i){return numbers[i]||String(i+1)}
+window.shirtNumber=shirt;
+function teamSheet(){
+ const m=document.getElementById("modal");m.classList.remove("hidden");
+ m.innerHTML='<h2>👥 Starting XI</h2><p>Number and name for each position. Position 1 is the goalkeeper.</p><div id="teamRows"></div><hr><button id="teamSave">✅ Save XI</button> <button id="teamClose">Cancel</button>';
+ const box=m.querySelector("#teamRows");
+ for(let i=0;i<11;i++){
+  const row=document.createElement("div");row.className="row";
+  const num=document.createElement("input"),name=document.createElement("input");
+  num.value=shirt(i);num.inputMode="numeric";num.maxLength=2;num.dataset.num=i;num.setAttribute("aria-label","Shirt number "+(i+1));num.style.cssText="flex:0 0 56px;width:56px;min-width:0;font-size:16px;padding:8px;text-align:center;-webkit-user-select:text;user-select:text";
+  name.value=names[i]==="Player "+(i+1)?"":names[i];name.placeholder="Player "+(i+1);name.maxLength=14;name.dataset.name=i;name.setAttribute("aria-label","Player name "+(i+1));name.style.cssText="font-size:16px;padding:8px;-webkit-user-select:text;user-select:text";
+  row.append(num,name);box.appendChild(row);
+ }
+ m.querySelector("#teamClose").onclick=()=>m.classList.add("hidden");
+ m.querySelector("#teamSave").onclick=()=>{
+  names=[...box.querySelectorAll("[data-name]")].map((el,i)=>el.value.trim()||"Player "+(i+1));
+  numbers=[...box.querySelectorAll("[data-num]")].map((el,i)=>el.value.trim()||String(i+1));
+  players.forEach((p,i)=>{p.name=names[i];renderPlayer(p)});
+  let kept=true;try{localStorage.setItem(teamKey,JSON.stringify({names,numbers}))}catch(_){kept=false}
+  persist();m.classList.add("hidden");msg(kept?"STARTING XI SAVED":"XI UPDATED • COULD NOT SAVE ON THIS PHONE");
+ };
+}
+window.openTeamSheet=teamSheet;
 function msg(t){status.textContent=t;status.setAttribute("aria-live","polite")}
 function elDown(el,fn){el.addEventListener("pointerdown",fn,{passive:false})}
 // ELITE COACHING UX + SAFE INTERACTION LAYER
@@ -218,6 +244,7 @@ function renderPlayer(p){
  p.el.style.zIndex="20";
  p.el.style.touchAction="none";
  p.el.setAttribute("aria-label",p.name||("Player "+(p.i+1)));
+ const num=p.el.querySelector(".num");if(num)num.textContent=shirt(p.i);
  const nm=p.el.querySelector(".nm");if(nm)nm.textContent=p.name||("Player "+(p.i+1));
 }
 function createPlayer(i){
@@ -270,10 +297,10 @@ function dragPlayer(p){
         msg("MOVE CANCELLED");
         return;
       }
-      if(!moved){history.pop();msg("PLAYER "+(p.i+1)+" SELECTED");return}
+      if(!moved){history.pop();msg("PLAYER "+shirt(p.i)+" SELECTED");return}
       if(tool==="run" && recording)recordRun(p,startX,startY,p.x,p.y);
       persist();
-      msg("PLAYER "+(p.i+1)+" MOVED");
+      msg("PLAYER "+shirt(p.i)+" MOVED");
     };
     const up=()=>finish(false);
     const cancel=()=>finish(true);
@@ -283,7 +310,7 @@ function dragPlayer(p){
   },{passive:false});
 }
 function selectPassStart(p){
- if(!window.passStart){window.passStart=p;p.el.classList.add("selected");msg("PASS • "+(p.i+1)+" selected • now tap receiver");return}
+ if(!window.passStart){window.passStart=p;p.el.classList.add("selected");msg("PASS • "+shirt(p.i)+" selected • now tap receiver");return}
  const a=window.passStart,b=p;window.passStart=null;
  players.forEach(x=>x.el.classList.remove("selected"));
  if(a===b){msg("PASS CANCELLED • choose another player");return}
@@ -297,7 +324,7 @@ function selectPassStart(p){
  const wasPlaying=playing; playing=true;
  animate(500,t=>setBall(sx+(b.x-sx)*t,sy+(b.y-sy)*t),()=>{
    setBall(b.x,b.y);playing=wasPlaying;
-   msg("PASS COMPLETE • "+(a.i+1)+" → "+(b.i+1));
+   msg("PASS COMPLETE • "+shirt(a.i)+" → "+shirt(b.i));
  });
 }
 function drawLiveRun(p,x1,y1,x2,y2){
@@ -379,8 +406,7 @@ function redo(){if(!redoStack.length){msg("NOTHING TO REDO");return}history.push
 function restore(s){
   if(!s||typeof s!=="object")throw new Error("Invalid session");
   formation=formations[s.formation]?s.formation:"433";
-  names=Array.isArray(s.names)&&s.names.length>=11?s.names.slice(0,11):Array.from({length:11},(_,i)=>"Player "+(i+1));
-  while(players.length<11)createPlayer(players.length);
+   while(players.length<11)createPlayer(players.length);
   players.forEach((p,i)=>{
     const q=Array.isArray(s.players)&&s.players[i]?s.players[i]:formations[formation][i];
     p.x=Number.isFinite(q.x)?clamp(q.x,1,99):formations[formation][i][0];
