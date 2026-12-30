@@ -799,11 +799,39 @@ function animate(ms,fn,done){ms=ms/playbackSpeed;
  raf=requestAnimationFrame(f);
 }
 function next(){if(!playing)return;playIndex++;runStep()}
+const playsKey="wealdstone_saved_plays_v1";
+function readPlays(){try{const l=JSON.parse(localStorage.getItem(playsKey)||"[]");return Array.isArray(l)?l.filter(p=>p&&p.name&&p.data):[]}catch(_){return null}}
+function writePlays(list){try{localStorage.setItem(playsKey,JSON.stringify(list));return true}catch(_){msg("COULD NOT SAVE • PHONE STORAGE FULL OR BLOCKED");return false}}
 function save(){
- const data=snapshot();localStorage.setItem(key,JSON.stringify(data));msg("TACTIC SAVED ON THIS PHONE")
+ const list=readPlays();if(!list){msg("SAVED PLAYS COULD NOT BE READ • NOTHING CHANGED");return}
+ const answer=prompt("Name this play","Play "+(list.length+1));if(answer===null)return;
+ const name=answer.trim().slice(0,40);if(!name){msg("NOT SAVED • PLAY NEEDS A NAME");return}
+ const at=list.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());
+ if(at>=0&&!confirm('Replace the saved play "'+list[at].name+'"?'))return;
+ const play={name,data:snapshot()};if(at>=0)list[at]=play;else list.push(play);
+ if(writePlays(list))msg("SAVED • "+name);
 }
 function load(){
- const raw=localStorage.getItem(key);if(!raw){msg("NO SAVED TACTIC");return}try{restore(JSON.parse(raw));msg("TACTIC LOADED")}catch(_){msg("SAVE LOAD FAILED")}}
+ const list=readPlays();const m=document.getElementById("modal");m.classList.remove("hidden");
+ m.innerHTML='<h2>📂 My Plays</h2><div id="playList"></div><hr><button id="playsClose">Close</button>';
+ m.querySelector("#playsClose").onclick=()=>m.classList.add("hidden");
+ const box=m.querySelector("#playList");
+ if(!list||!list.length){box.textContent=list?"No saved plays yet. Tap Save Play to add one.":"Saved plays could not be read.";return}
+ list.forEach((play,i)=>{
+  const row=document.createElement("div");row.className="row";
+  const open=document.createElement("button");open.textContent=play.name;open.style.flex="1";open.dataset.open=i;
+  const del=document.createElement("button");del.textContent="🗑 Delete";del.className="danger";del.dataset.del=i;
+  open.onclick=()=>{
+   if(frozen){msg("UNLOCK THE BOARD FIRST");m.classList.add("hidden");return}
+   stopPlayback();clearSelection();pushHistory();
+   try{restore(play.data);persist();msg("LOADED • "+play.name)}catch(_){msg("THAT PLAY COULD NOT BE LOADED")}
+   m.classList.add("hidden");
+  };
+  del.onclick=()=>{if(!confirm('Delete "'+play.name+'"?'))return;list.splice(i,1);if(writePlays(list)){msg("DELETED • "+play.name);load()}};
+  row.append(open,del);box.appendChild(row);
+ });
+}
+window.openMyPlays=load;
 const trainingLibrary={
  "warm-dynamic":{title:"Warm-Up • Dynamic Movement",notes:"8–10 min. Easy jog, side steps, open/close the gate, walking lunges, hamstring sweeps and progressive accelerations. Build intensity gradually.",formation:"433",players:[[50,82],[30,70],[50,70],[70,70],[50,55],[30,55],[70,55],[20,40],[40,35],[60,35],[80,40]],ball:[50,50],arrows:[]},
  "warm-ball":{title:"Warm-Up • Ball Activation",notes:"10–12 min. Pairs: short passes, receive on the back foot, two-touch combinations and gentle movement after every pass. Progress tempo gradually.",formation:"433",players:[[50,82],[30,70],[50,70],[70,70],[25,55],[50,55],[75,55],[25,35],[50,30],[75,35],[50,18]],ball:[50,50],arrows:[{type:"pass",x1:25,y1:55,x2:50,y2:55},{type:"pass",x1:50,y1:55,x2:75,y2:55},{type:"pass",x1:75,y1:55,x2:50,y2:30}]},
@@ -965,7 +993,7 @@ function library(){
  '<div class="row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px">'+
  '<button data-libfilter="short">🟨 Short Corners</button><button data-libfilter="all">📚 All Plays</button></div>'+
  '<div id="libraryCards" style="margin-top:8px"></div>'+
- '<hr><button id="mSave">💾 Save Current</button> <button id="mLoad">📂 Load Saved</button> <button id="mClose">Close</button>';
+ '<hr><button id="mSave">💾 Save Current</button> <button id="mLoad">📂 My Plays</button> <button id="mClose">Close</button>';
  const groups={
   build:[
    ["build-v-press","🔥 Build-Up vs High Press"],["playing-back","⚽ Playing From The Back"],["goal-kick","🧤 Goal-Kick Build-Up"],["build-3rd-man","🔺 Third-Man Build-Up"],["build-wide","↔️ Wide Build-Up"],["build-switch","🔄 Switch & Progress"],["build-underlap","↗️ Full-Back Underlap"],["build-overlap","↗️ Full-Back Overlap"],["build-overload","🔺 Central Overload"],["build-diagonal","↔️ Diagonal Switch"],["build-wall-pass","🤝 Wall Pass & Break"]

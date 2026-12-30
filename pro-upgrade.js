@@ -58,7 +58,7 @@
       <div class="pro-title"><strong>🧠 COACH HUB</strong><span>WEALDSTONE • PROFESSIONAL WORKFLOW</span></div>
       <div class="pro-nav">
         <button data-pro="plan">🗺️ PLAN</button><button data-pro="build">✏️ BUILD</button>
-        <button data-pro="rehearse">▶ REHEARSE</button><button data-pro="organise">💾 SAVE & SHARE</button>
+        <button data-pro="rehearse">▶ REHEARSE</button><button data-pro="organise">💾 SAVE PLAY</button>
       </div>
       <div class="pro-sub">
         <button data-pro="library">📚 LIBRARY</button><button data-pro="training">🏋️ TRAINING</button>
@@ -68,13 +68,14 @@
         <button data-pro-id="record" class="primary">⏺ RECORD</button><button data-pro-id="play" class="primary">▶ PLAY</button><button data-pro-id="stop">⏹ STOP</button>
         <button data-pro-id="clear">🧹 CLEAR</button><button data-pro-id="undo">↶ UNDO</button><button data-pro-id="redo">↷ REDO</button>
         <button data-pro-id="formationMenu">📐 FORMATIONS</button><button data-pro-id="smartMenu">⚡ SMART PLAY</button>
+        <button data-pro-id="myPlays">📂 MY PLAYS</button>
       </div>
       <div class="pro-ai" id="proAiPanel" hidden><div class="pro-ai-head"><strong>🧠 COACH INTELLIGENCE</strong><span id="proAiScore">SCAN</span></div><div id="proAiAdvice"></div></div>
       <div class="pro-progress"><span class="on">✓ SETUP</span><span class="on">✓ BUILD</span><span>● REHEARSE</span><span>● SAVE</span><span>● SHARE</span></div>
       <div class="pro-ai-note" style="margin-top:7px"><b>WORKFLOW:</b> Plan → Build → Rehearse → Save → Share</div>`;
     wrap.insertBefore(shell,anchor);
 
-    const click=id=>{const el=document.getElementById(id);if(el)el.click();};
+    const click=id=>{if(id==="myPlays"){window.openMyPlays?.();return;}const el=document.getElementById(id);if(el)el.click();};
     shell.querySelectorAll("[data-pro-id]").forEach(b=>b.addEventListener("click",()=>{click(b.dataset.proId);}));
     shell.querySelectorAll("[data-pro]").forEach(b=>b.addEventListener("click",()=>{
       const a=b.dataset.pro;
