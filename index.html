@@ -840,9 +840,12 @@ function previewPreset(id){
  const title=s.title||id, note=s.notes||"Coaching pattern designed for clear movement and decision-making.";
  const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
  m.innerHTML='<h2>🎬 '+esc(title)+'</h2><div class="preview-card"><strong>WHY</strong><p>'+esc(s.why||note)+'</p><strong>COACHING POINTS</strong><ul>'+(s.points||[]).map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></div><button id="pLoad" class="primary-action">▶ Load & Play</button> <button id="pBack">← Back</button>';
- m.querySelector("#pLoad").onclick=()=>{stopPlayback();loadPreset(id);document.getElementById("pitch").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(play,700)};
+ m.querySelector("#pLoad").onclick=()=>{stopPlayback();loadPreset(id);document.getElementById("pitch").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>{if(!playing)play()},700)};
  m.querySelector("#pBack").onclick=library;
 }
+let loaded=null;
+function boardInfo(){return{players:players.map(p=>({x:p.x,y:p.y})),opps:opps.map(o=>({x:o.x,y:o.y})),ball:{...ballPos},recent:sequence.filter(a=>a.type==="pass"&&Number.isInteger(a.receiver)).map(a=>a.receiver).slice(-4),info:loaded&&loaded.sig===JSON.stringify(sequence)?loaded:null}}
+function runPlan(steps){if(!boardReady())return;pushHistory();sequence=steps.map(a=>({...a}));arrows=steps.map(a=>({...a}));draw();persist();play()}
 function boardReady(){if(frozen){document.getElementById("modal").classList.add("hidden");msg("UNLOCK THE BOARD FIRST");return false}stopPlayback();clearSelection();return true}
 function loadPreset(id){
  const s=presetLibrary[id];if(!s)return;
@@ -852,7 +855,7 @@ function loadPreset(id){
  if(Array.isArray(s.opps))s.opps.slice(0,20).forEach(o=>{if(Number.isFinite(o.x)&&Number.isFinite(o.y))addOppAt(clamp(o.x,1,99),clamp(o.y,1,99),true)});
  setBall(s.ball[0],s.ball[1]);notes.value=s.notes||"";draw();persist();
  document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===formation));
- document.getElementById("modal").classList.add("hidden");msg(s.title+" • LOADED");
+ document.getElementById("modal").classList.add("hidden");loaded={title:s.title,points:s.points||[],sig:JSON.stringify(sequence)};msg(s.title+" • LOADED");
 }
 function training(){
  const m=document.getElementById("modal");m.classList.remove("hidden");
@@ -977,7 +980,7 @@ function hub(){
 }
 document.querySelectorAll("[data-formation]").forEach(b=>b.onclick=()=>setFormation(b.dataset.formation));
 document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{setTool(b.dataset.tool)});
-document.getElementById("record").onclick=()=>{stopPlayback();clearSelection();startRec()};document.getElementById("smartMenu").onclick=()=>{stopPlayback();clearSelection();if(window.WealdstoneAIDecision?.scan)window.WealdstoneAIDecision.scan();if(typeof window.WealdstoneAIPlay==="function"){window.WealdstoneAIPlay()}else{setTool("smart")}};
+document.getElementById("record").onclick=()=>{stopPlayback();clearSelection();startRec()};document.getElementById("smartMenu").onclick=()=>window.WealdstoneAIPlay?.();
 document.getElementById("newSession").onclick=newSession;
 document.getElementById("stop").onclick=stopRec;document.getElementById("play").onclick=play;document.getElementById("clear").onclick=()=>{stopPlayback();clearSelection();clear()};
 document.getElementById("undo").onclick=()=>{stopPlayback();clearSelection();undo()};document.getElementById("redo").onclick=()=>{stopPlayback();clearSelection();redo()};document.getElementById("save").onclick=save;document.getElementById("library").onclick=library;document.getElementById("training").onclick=training;document.getElementById("pressMenu").onclick=pressMenu;document.getElementById("more").onclick=hub;
@@ -994,37 +997,11 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){document.getElement
 pitch.addEventListener("pointercancel",()=>{window.passStart=null;players.forEach(p=>p.el.classList.remove("selected"))});
 notes.addEventListener("input",()=>{clearTimeout(window.__noteTimer);window.__noteTimer=setTimeout(persist,250)});
 function createSmartPattern(p){
- if(frozen||!p)return;
- pushHistory();
- sequence=[];arrows=[];
- const bx=ballPos.x,by=ballPos.y,dir=by<50?1:-1;
- const ai=window.__wealdstoneAIDecision?.plan||null;
- const byId=i=>Number.isInteger(i)&&players[i]&&players[i]!==p?players[i]:null;
- const support=byId(ai?.mover)||players.filter(q=>q!==p).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
- const runner=byId(ai?.runner)||players.filter(q=>q!==p&&q!==support).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
- const targetFor=(q,dx,dy)=>q?{x:clamp(q.x+dx,6,94),y:clamp(q.y+dy,6,94)}:null;
- const addRun=(q,t)=>{if(!q||!t)return;const a={type:"run",i:q.i,x1:q.x,y1:q.y,x2:t.x,y2:t.y};arrows.push(a);sequence.push({...a})};
- const addPass=(from,t,to)=>{if(!from||!t||!to)return;const a={type:"pass",x1:from.x,y1:from.y,x2:t.x,y2:t.y,receiver:to.i};arrows.push(a);sequence.push({...a})};
- const receiveTarget={x:clamp(p.x+(bx<p.x?-6:6),6,94),y:clamp(by+dir*8,6,94)};
- addRun(p,receiveTarget); addPass({x:bx,y:by},receiveTarget,p);
- const action=ai?.action||"BOUNCE";
- if(action==="SWITCH"){
-  const free=byId(ai?.mover)||support, freeTarget=targetFor(free,free?.x<50?-12:12,dir*2);
-  addRun(free,freeTarget); addPass(receiveTarget,freeTarget,free);
-  const support2=runner&&runner!==free?runner:support, supportTarget=targetFor(support2,support2?.x<50?7:-7,dir*3);
-  addRun(support2,supportTarget); addPass(freeTarget,supportTarget,support2);
- }else if(action==="THIRD"||action==="THROUGH"){
-  const runTarget=targetFor(runner,runner?.x<50?10:-10,action==="THROUGH"?-14:-10);
-  addRun(runner,runTarget); addPass(receiveTarget,runTarget,runner);
- }else{
-  const supportTarget=targetFor(support,support?.x<50?7:-7,dir*4);
-  addRun(support,supportTarget); addPass(receiveTarget,supportTarget,support);
-  const runTarget=targetFor(runner,runner?.x<50?11:-11,-12);
-  addRun(runner,runTarget); addPass(supportTarget,runTarget,runner);
- }
- draw();persist();
- const label=ai?.choice?("AI "+ai.choice):ai?.action?("AI "+(ai.action==="BOUNCE"?"BOUNCE → THIRD-MAN":ai.action==="SWITCH"?"SWITCH → FREE PLAYER":ai.action==="THIRD"?"THIRD-MAN":"PLAY THROUGH")):"SMART PLAY";
- msg(label+" • "+sequence.length+" ACTIONS READY");
+ if(frozen||!p||!window.WealdstoneBrain)return;
+ const plan=window.WealdstoneBrain.plan(boardInfo(),p.i);
+ if(!plan?.steps.length)return;
+ pushHistory();sequence=plan.steps.map(a=>({...a}));arrows=plan.steps.map(a=>({...a}));
+ draw();persist();msg(plan.title+" • READY");
 }
 pitch.addEventListener("pointerdown",e=>{if(tool==="opp"&&!frozen&&e.target===pitch){const q=posFromEvent(e);addOppAt(q.x,q.y)}});
 pitch.addEventListener("pointerdown",e=>{if(tool==="smart"&&!frozen){const hit=e.target.closest&&e.target.closest(".player:not(.opp)");if(hit){const p=players.find(q=>q.el===hit);if(p){createSmartPattern(p);return}}}});
@@ -1048,7 +1025,7 @@ if(saved){
 }
 boardBooted=true;
 msg("READY • 11 PLAYERS + BALL • PRO COACHING ENGINE • V26");
-window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;window.WealdstoneAIPlay=function(){stopPlayback();if(!players.length){msg("AI PLAN • ADD A PLAYER TO START");return}const plan=window.__wealdstoneAIDecision?.plan;const receiver=Number.isInteger(plan?.receiver)&&players[plan.receiver]?players[plan.receiver]:players.reduce((best,p)=>{const d=Math.hypot(p.x-ballPos.x,p.y-ballPos.y);return !best||d<best.d?{p,d}:best},null)?.p;if(!receiver){msg("AI PLAN • ADD A PLAYER TO START");return}sequence=[];arrows=[];createSmartPattern(receiver);if(sequence.length){msg("AI PLAN • PLAYING "+sequence.length+" ACTIONS");setTimeout(()=>play(),60)}else{msg("AI PLAN • BUILD FAILED")}};window.addEventListener("load",()=>{ensureBoardIntegrity();setBall(ballPos.x,ballPos.y);draw();});
+window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;window.WB={state:boardInfo,run:runPlan,say:msg};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>("caches" in window)?caches.keys():[]).then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{}));}

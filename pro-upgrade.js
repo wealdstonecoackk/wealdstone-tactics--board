@@ -36,6 +36,7 @@ function boot(){
  showBar.querySelector("#showPlay").onclick=()=>document.getElementById("play").click();
  showBar.querySelector("#showExit").onclick=()=>document.body.classList.remove("showing");
  const el=id=>document.getElementById(id),speeds=[1,1.5,2,0.5];let speed=0,playerView=false;
+ const closeMore=()=>{el("cmMore").hidden=true;shell.querySelector('[data-do="more"]').classList.remove("active")};
  const tools=["select","pass","run","ball","opp"];
  const sync=()=>{const rec=window.isRecording();shell.querySelectorAll("[data-do]").forEach(x=>{const d=x.dataset.do;if(tools.includes(d))x.classList.toggle("active",document.querySelector('[data-tool="'+d+'"]').classList.contains("active"))});
   const r=shell.querySelector('[data-do="record"]');r.classList.toggle("active",rec);r.innerHTML=rec?"<b>⏹</b>Stop":"<b>⏺</b>Record"};
@@ -51,7 +52,9 @@ function boot(){
   if(id==="teamSheet")return window.openTeamSheet?.();
   if(id==="speed"){speed=(speed+1)%speeds.length;window.setPlaybackSpeed(speeds[speed]);btn.textContent="⏩ Speed "+speeds[speed]+"×";return}
   if(id==="playerView"){playerView=!playerView;window.setViewMode(playerView?"player":"coach");btn.classList.toggle("active",playerView);return}
-  if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden)window.WealdstoneAIDecision?.scan();return}
+  if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
+  if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
+  if(id==="library")el("proAiPanel").hidden=false;
   if(id==="show"){window.setTool("select");document.body.classList.add("showing");return}
   if(tools.includes(id)){window.setTool(id);return}
   if(id==="record"&&window.isRecording()){el("stop").click();return}
