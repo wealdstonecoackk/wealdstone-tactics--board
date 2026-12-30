@@ -67,6 +67,7 @@
       <div class="pro-tools">
         <button data-pro-id="record" class="primary">⏺ RECORD</button><button data-pro-id="play" class="primary">▶ PLAY</button><button data-pro-id="stop">⏹ STOP</button>
         <button data-pro-id="clear">🧹 CLEAR</button><button data-pro-id="undo">↶ UNDO</button><button data-pro-id="redo">↷ REDO</button>
+        <button data-pro-id="formationMenu">📐 FORMATIONS</button><button data-pro-id="smartMenu">⚡ SMART PLAY</button>
       </div>
       <div class="pro-ai" id="proAiPanel" hidden><div class="pro-ai-head"><strong>🧠 COACH INTELLIGENCE</strong><span id="proAiScore">SCAN</span></div><div id="proAiAdvice"></div></div>
       <div class="pro-progress"><span class="on">✓ SETUP</span><span class="on">✓ BUILD</span><span>● REHEARSE</span><span>● SAVE</span><span>● SHARE</span></div>

@@ -135,7 +135,7 @@ function ensureBoardIntegrity(){
   ball.style.display="flex";
   draw();
 }
-function newSession(){stopPlayback();clearSelection();pushHistory();redoStack=[];formation="433";players.forEach((p,i)=>{p.x=formations[formation][i][0];p.y=formations[formation][i][1]});arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];setBall(50,50);notes.value="";draw();persist();document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{playbackSpeed=Number(b.dataset.speed)||1;document.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("active",x===b));msg("PLAYBACK SPEED • "+playbackSpeed+"×")});
+function newSession(){if(!confirm("Start a new session? This clears the board and notes."))return;stopPlayback();clearSelection();pushHistory();redoStack=[];formation="433";players.forEach((p,i)=>{p.x=formations[formation][i][0];p.y=formations[formation][i][1];renderPlayer(p)});arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];setBall(50,50);notes.value="";draw();persist();document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{playbackSpeed=Number(b.dataset.speed)||1;document.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("active",x===b));msg("PLAYBACK SPEED • "+playbackSpeed+"×")});
 document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation==="433"));msg("NEW SESSION • 4-3-3 READY")}
 
 function persist(){

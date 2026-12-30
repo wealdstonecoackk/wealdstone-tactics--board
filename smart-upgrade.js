@@ -14,8 +14,8 @@
 
     function refine(){
       originalScan();
-      const own=[...pitch.querySelectorAll(".player:not(.opp)")].map((el,i=>{const p=centre(el);return{...p,i,el}}));
-      const opp=[...pitch.querySelectorAll(".player.opp")].map((el,i=>{const p=centre(el);return{...p,i,el}}));
+      const own=[...pitch.querySelectorAll(".player:not(.opp)")].map((el,i)=>{const p=centre(el);return{...p,i,el}});
+      const opp=[...pitch.querySelectorAll(".player.opp")].map((el,i)=>{const p=centre(el);return{...p,i,el}});
       const ballEl=document.getElementById("ball");
       if(!own.length||!ballEl)return;
       const ball=centre(ballEl), receiver=own.map(p=>({...p,d:distance(p,ball)})).sort((a,b)=>a.d-b.d)[0];
