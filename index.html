@@ -122,7 +122,7 @@ window.openTeamSheet=teamSheet;
 function msg(t){status.textContent=t;status.setAttribute("aria-live","polite")}
 function elDown(el,fn){el.addEventListener("pointerdown",fn,{passive:false})}
 // ELITE COACHING UX + SAFE INTERACTION LAYER
-function stopPlayback(){if(playing){playing=false;cancelAnimationFrame(raf);playing=false;msg("PLAYBACK STOPPED")}}
+function stopPlayback(){playToken++;if(playing){playing=false;cancelAnimationFrame(raf);playing=false;msg("PLAYBACK STOPPED")}}
 function clearSelection(){window.passStart=null;players.forEach(p=>p.el.classList.remove("selected"))}
 function commitMove(startX,startY,endX,endY,label){const moved=Math.abs(endX-startX)+Math.abs(endY-startY)>0.5;if(!moved){history.pop();return false}persist();msg(label);return true}
 function boardLooksCollapsed(){
@@ -504,7 +504,7 @@ function showStep(movers,from,to,receiver){
  cap.textContent=(playIndex+1)+"/"+run.phases.length+(parts.length?"  "+parts.join("  •  "):"");
 }
 function play(){
- ensureBoardIntegrity();
+ playToken++;ensureBoardIntegrity();
  if(playing){playing=false;cancelAnimationFrame(raf);msg("PAUSED • tap PLAY to resume");return}
  if(!sequence.length){
   if(window.WealdstoneAIDecision?.scan) window.WealdstoneAIDecision.scan();
@@ -819,7 +819,7 @@ function runStep(){
   players.forEach(p=>p.el.classList.remove("running","receiving"));
   if(receiver)receiver.el.classList.add("receiving");
   if(run.team)[...movers.map(m=>m.p),receiver].forEach(p=>{const i=players.indexOf(p);if(i>=0)run.anchor[i]={x:p.x,y:p.y,bx:ballTo.x,by:ballTo.y}});
-  setTimeout(()=>{receiver?.el.classList.remove("receiving");next()},220/playbackSpeed);
+  const token=playToken;setTimeout(()=>{receiver?.el.classList.remove("receiving");if(token===playToken)next()},220/playbackSpeed);
  });
 }
 function animate(ms,fn,done){ms=ms/playbackSpeed;
@@ -897,7 +897,7 @@ function previewPreset(id){
  m.querySelector("#pLoad").onclick=()=>{stopPlayback();loadPreset(id);document.getElementById("pitch").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>{if(!playing)play()},700)};
  m.querySelector("#pBack").onclick=library;
 }
-let loaded=null,planSig="";
+let playToken=0,loaded=null,planSig="";
 function boardInfo(){return{players:players.map(p=>({x:p.x,y:p.y})),opps:opps.map(o=>({x:o.x,y:o.y})),ball:{...ballPos},recent:sequence.filter(a=>a.type==="pass"&&Number.isInteger(a.receiver)).map(a=>a.receiver).slice(-4),info:loaded&&loaded.sig===JSON.stringify(sequence)?loaded:null}}
 function runPlan(steps){if(!boardReady())return;pushHistory();sequence=steps.map(a=>({...a}));planSig=JSON.stringify(sequence);arrows=steps.map(a=>({...a}));draw();persist();play()}
 function boardReady(){if(frozen){document.getElementById("modal").classList.add("hidden");msg("UNLOCK THE BOARD FIRST");return false}stopPlayback();clearSelection();return true}
