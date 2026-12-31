@@ -7,33 +7,47 @@ function boot(){
  const style=document.createElement("style");style.id="cleanMenuStyle";
  style.textContent=`
   .wrap>.menu-label,.wrap>.actions,.wrap>.compact-tools,.wrap>.view-switch,.wrap>.timeline-controls,.wrap>#timeline,.wrap>.press-key,.wrap>.section-title,.wrap>.tools{display:none!important}
-  .pro-shell{display:grid;gap:6px}.cm-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cm-row button{min-height:46px;font-size:11px;padding:4px}
-  .cm-bar{grid-template-columns:repeat(7,1fr);gap:4px;position:sticky;bottom:0;z-index:40;background:#0d1117;padding:6px 0}.cm-bar button{min-width:0;min-height:52px;padding:4px 0;font-size:10px}.cm-bar button b{display:block;font-size:17px}
+  .pro-shell{display:contents}
+  .cm-bar{display:grid;gap:6px;position:sticky;bottom:0;z-index:40;background:#0d1117;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .cm-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.cm-tools button{min-width:0;min-height:50px;padding:3px 0;font-size:12px;font-weight:800}.cm-tools button b{display:block;font-size:18px}
+  .cm-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cm-nav button{min-width:0;min-height:58px;padding:4px 0;border:0;border-radius:12px;color:#fff}.cm-nav b{display:block;font-size:20px}.cm-nav em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
+  .cm-nav .n1{background:#1858b5}.cm-nav .n2{background:#a4161a}.cm-nav .n3{background:#12753a}.cm-nav .n4{background:#3a4553}
+  .cm-tools button.active{border-color:#ffd84d;background:#3a3410;box-shadow:inset 0 0 0 1px #ffd84d}
+  #cmShade{position:fixed;inset:0;background:#000a;z-index:89}
+  #cmMore{position:fixed;left:0;right:0;bottom:0;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;z-index:90;background:#11171e;border-top:2px solid #4a5563;border-radius:18px 18px 0 0;padding:0 12px 24px}
+  .cm-top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;background:#11171e;padding:10px 0;z-index:1}.cm-top h2{margin:0;font-size:24px}.cm-top button{min-height:46px;padding:0 16px;font-size:16px;font-weight:900}
+  #cmMore h3{margin:14px 0 7px;font-size:14px;font-weight:900;color:#ffd84d;text-transform:uppercase;letter-spacing:.5px}
+  .cm-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cm-tiles button{display:flex;align-items:center;gap:9px;min-height:64px;padding:8px;text-align:left;border-radius:12px;background:#1d2530;border:1px solid #39455a}.cm-tiles i{font-style:normal;font-size:24px}.cm-tiles strong{display:block;font-size:15px}.cm-tiles small{display:block;font-size:11px;font-weight:600;color:#aab6c6;line-height:1.25}
+  .cm-tiles button.active{border-color:#ffd84d;background:#3a3410}
+  #cmShade[hidden],#cmMore[hidden],#proAiPanel[hidden]{display:none}
+  #modal button{min-height:52px;font-size:16px;font-weight:800;border-radius:11px}
+  #modal h2{font-size:23px}#modal h3{font-size:17px;color:#ffd84d;margin:16px 0 8px}
+  #modal #libraryCards button,#modal #qPlays button,#modal #mdPick button{text-align:left;padding:8px 12px}
+  #modal .modal-x{position:sticky;top:0;float:right;z-index:5;min-height:44px;padding:0 14px;background:#3a4553;color:#fff;border:0}
+  @media(max-width:600px){#pitch{height:calc(100vh - 250px)!important;height:calc(100dvh - 250px)!important;min-height:340px!important;max-height:720px}}
   #showBar{display:none}
   body.showing{overflow:hidden}
   body.showing #pitch{position:fixed!important;top:0;left:0;right:0;bottom:64px;height:auto!important;min-height:0!important;margin:0!important;z-index:60}
   body.showing #pitch *{pointer-events:none!important}
   body.showing #showBar{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;left:0;right:0;bottom:0;height:64px;padding:8px;box-sizing:border-box;background:#0d1117;z-index:61}
-  .cm-head{font-size:11px;font-weight:900;color:#9fb0c4;text-transform:uppercase}
-  .cm-row .go{background:#1858b5;border-color:#8ab7ff}
   #cmMore{display:grid;gap:6px;padding:8px;border:1px solid #303943;border-radius:12px;background:#11171e}#cmMore[hidden],#proAiPanel[hidden]{display:none}
   .cm-row button.active{border-color:#8ab7ff;background:#203047}
   #playersLayer>.player .nm{z-index:5;top:50px;padding:1px 4px;border-radius:4px;background:#000c;line-height:1.3}`;
  document.head.appendChild(style);
  const b=(id,label,cls)=>'<button data-do="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
  const shell=document.createElement("section");shell.className="pro-shell";
- shell.innerHTML='<div class="cm-row cm-bar">'+b("select","<b>👆</b>Select")+b("pass","<b>➜</b>Pass")+b("run","<b>↗</b>Run")+b("record","<b>⏺</b>Record")+b("play","<b>▶</b>Play")+b("undo","<b>↶</b>Undo")+b("more","<b>☰</b>More")+'</div>'+
-  '<div id="cmMore" hidden>'+
-  '<div class="cm-head">Plays</div>'+
-  '<div class="cm-row">'+b("library","📚 Library")+b("myPlays","📂 My Plays")+b("matchDay","📋 Match day")+b("save","💾 Save")+'</div>'+
-  '<div class="cm-row">'+b("fix","✏️ Fix this play")+b("stepping","⏯ Step by step")+b("speed","⏩ Speed 1×")+b("ai","🧠 AI coach")+'</div>'+
-  '<div class="cm-row">'+b("smartMenu","⚡ Smart play")+b("training","🏋️ Training")+'</div>'+
-  '<div class="cm-head">Show the lads</div>'+
-  '<div class="cm-row">'+b("show","📺 Full screen")+b("video","🎥 Share video")+'</div>'+
-  '<div class="cm-head">Board</div>'+
-  '<div class="cm-row">'+b("teamSheet","👥 XI")+b("formationMenu","📐 Shape")+b("pressMenu","🔴 Press")+b("opp","🔴 Add opp")+'</div>'+
-  '<div class="cm-row">'+b("ball","⚽ Ball")+b("redo","↷ Redo")+b("clear","🧹 Clear lines")+b("reset","⌂ Reset XI")+'</div>'+
-  '<div class="cm-row">'+b("freeze","🔒 Freeze")+b("newSession","🆕 New")+'</div>'+
+ const tile=(id,icon,label,hint)=>'<button data-do="'+id+'"><i>'+icon+'</i><span><strong>'+label+'</strong><small>'+hint+'</small></span></button>';
+ const group=(title,tiles)=>'<h3>'+title+'</h3><div class="cm-tiles">'+tiles.join("")+'</div>';
+ const big=(id,icon,label,cls)=>b(id,"<b>"+icon+"</b><em>"+label+"</em>",cls);
+ shell.innerHTML='<div class="cm-bar">'+
+  '<div class="cm-tools">'+b("select","<b>👆</b>Move")+b("pass","<b>➜</b>Pass")+b("run","<b>↗</b>Run")+b("record","<b>⏺</b>Record")+b("play","<b>▶</b>Play")+b("undo","<b>↶</b>Undo")+'</div>'+
+  '<div class="cm-nav">'+big("library","📚","Plays","n1")+big("matchDay","📋","Match day","n2")+big("show","📺","Show","n3")+big("more","☰","Menu","n4")+'</div></div>'+
+  '<div id="cmShade" hidden></div>'+
+  '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2>Menu</h2><button type="button" id="cmClose">✕ Close</button></div>'+
+  group("Your plays",[tile("myPlays","📂","My plays","Ones you saved"),tile("save","💾","Save","Keep this play"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
+  group("While it plays",[tile("stepping","⏯","Step by step","Stop after each pass"),tile("speed","⏩","Speed 1×","Tap to change")])+
+  group("Coaching help",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me"),tile("training","🏋️","Training","Drills and warm ups"),tile("teamSheet","👥","Team names","Set your XI")])+
+  group("Set up the board",[tile("formationMenu","📐","Formation","Change our shape"),tile("pressMenu","🔴","Their press","Add their shape"),tile("opp","➕","Add opponent","Tap the pitch"),tile("ball","⚽","Move ball","Tap the pitch"),tile("redo","↷","Redo","Bring it back"),tile("freeze","🔒","Lock board","Stop accidental moves"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")])+
   '</div>'+
  '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
@@ -102,10 +116,18 @@ function boot(){
  const showBar=document.createElement("div");showBar.id="showBar";
  showBar.innerHTML='<button type="button" id="showPlay">▶ Play</button><button type="button" id="showExit">✕ Exit full screen</button>';
  document.body.appendChild(showBar);
+ /* every pop-up gets a Close button that stays at the top while you scroll */
+ const modal=document.getElementById("modal");
+ const addX=()=>{if(modal.classList.contains("hidden")||!modal.firstChild||modal.querySelector(".modal-x"))return;
+  const x=document.createElement("button");x.type="button";x.className="modal-x";x.textContent="✕ Close";
+  x.onclick=()=>{const own=modal.querySelector("#mClose,#mdClose,#vClose");if(own)own.click();else modal.classList.add("hidden")};modal.prepend(x)};
+ new MutationObserver(addX).observe(modal,{childList:true,attributes:true});
  showBar.querySelector("#showPlay").onclick=()=>document.getElementById("play").click();
  showBar.querySelector("#showExit").onclick=()=>document.body.classList.remove("showing");
  const el=id=>document.getElementById(id),speeds=[1,1.5,2,0.5];let speed=0,playerView=false;
- const closeMore=()=>{el("cmMore").hidden=true;shell.querySelector('[data-do="more"]').classList.remove("active")};
+ const setMore=open=>{el("cmMore").hidden=el("cmShade").hidden=!open;if(open)el("cmMore").scrollTop=0};
+ const closeMore=()=>setMore(false);
+ el("cmClose")?.addEventListener("click",closeMore);
  const tools=["select","pass","run","ball","opp"];
  const sync=()=>{const rec=window.isRecording();shell.querySelectorAll("[data-do]").forEach(x=>{const d=x.dataset.do;if(tools.includes(d))x.classList.toggle("active",document.querySelector('[data-tool="'+d+'"]').classList.contains("active"))});
   const r=shell.querySelector('[data-do="record"]');r.classList.toggle("active",rec);r.innerHTML=rec?"<b>⏹</b>Stop":"<b>⏺</b>Record"};
@@ -115,11 +137,13 @@ function boot(){
   shell.querySelector('[data-do="play"]').innerHTML=on?"<b>⏸</b>Pause":"<b>▶</b>Play";
   const s=document.getElementById("showPlay");if(s)s.textContent=on?"⏸ Pause":"▶ Play"},150);
  shell.addEventListener("click",e=>{
+  if(e.target.id==="cmShade")return closeMore();
   const btn=e.target.closest("[data-do]");if(!btn)return;const id=btn.dataset.do;
-  if(id==="more"){el("cmMore").hidden=!el("cmMore").hidden;btn.classList.toggle("active",!el("cmMore").hidden);return}
+  if(id!=="more"&&id!=="speed"&&id!=="stepping")closeMore();
+  if(id==="more"){setMore(el("cmMore").hidden);return}
   if(id==="myPlays")return window.openMyPlays?.();
   if(id==="teamSheet")return window.openTeamSheet?.();
-  if(id==="speed"){speed=(speed+1)%speeds.length;window.setPlaybackSpeed(speeds[speed]);btn.textContent="⏩ Speed "+speeds[speed]+"×";return}
+  if(id==="speed"){speed=(speed+1)%speeds.length;window.setPlaybackSpeed(speeds[speed]);btn.querySelector("strong").textContent="Speed "+speeds[speed]+"×";return}
   if(id==="playerView"){playerView=!playerView;window.setViewMode(playerView?"player":"coach");btn.classList.toggle("active",playerView);return}
   if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
   if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
