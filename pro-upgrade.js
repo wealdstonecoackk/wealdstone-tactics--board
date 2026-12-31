@@ -14,6 +14,7 @@ function boot(){
   body.showing #pitch{position:fixed!important;top:0;left:0;right:0;bottom:64px;height:auto!important;min-height:0!important;margin:0!important;z-index:60}
   body.showing #pitch *{pointer-events:none!important}
   body.showing #showBar{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:fixed;left:0;right:0;bottom:0;height:64px;padding:8px;box-sizing:border-box;background:#0d1117;z-index:61}
+  .cm-head{font-size:11px;font-weight:900;color:#9fb0c4;text-transform:uppercase}
   .cm-row .go{background:#1858b5;border-color:#8ab7ff}
   #cmMore{display:grid;gap:6px;padding:8px;border:1px solid #303943;border-radius:12px;background:#11171e}#cmMore[hidden],#proAiPanel[hidden]{display:none}
   .cm-row button.active{border-color:#8ab7ff;background:#203047}
@@ -22,13 +23,19 @@ function boot(){
  const b=(id,label,cls)=>'<button data-do="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
  const shell=document.createElement("section");shell.className="pro-shell";
  shell.innerHTML='<div class="cm-row cm-bar">'+b("select","<b>👆</b>Select")+b("pass","<b>➜</b>Pass")+b("run","<b>↗</b>Run")+b("record","<b>⏺</b>Record")+b("play","<b>▶</b>Play")+b("undo","<b>↶</b>Undo")+b("more","<b>☰</b>More")+'</div>'+
-  '<div id="cmMore" hidden><div class="cm-row">'+b("ball","⚽ Ball")+b("opp","🔴 Add opp")+b("pressMenu","🔴 Press")+b("stop","⏹ Stop")+'</div>'+
-  '<div class="cm-row">'+b("library","📚 Library")+b("myPlays","📂 My Plays")+b("save","💾 Save")+b("teamSheet","👥 XI")+'</div>'+
-  '<div class="cm-row">'+b("newSession","🆕 New")+b("formationMenu","📐 Shape")+'</div>'+
-  '<div class="cm-row">'+b("redo","↷ Redo")+b("clear","🧹 Clear lines")+b("reset","⌂ Reset XI")+b("oppClear","✕ Clear opp")+'</div>'+
-  '<div class="cm-row">'+b("training","🏋️ Training")+b("smartMenu","⚡ Smart play")+b("ai","🧠 AI coach")+b("speed","⏩ Speed 1×")+'</div>'+
-  '<div class="cm-row">'+b("playerView","👤 Player view")+b("grid","▦ Grid")+b("freeze","🔒 Freeze")+b("show","📺 Full screen")+b("video","🎥 Share video")+b("fix","✏️ Fix this play")+'</div></div>'+
-  '<div id="proAiPanel" hidden></div>';
+  '<div id="cmMore" hidden>'+
+  '<div class="cm-head">Plays</div>'+
+  '<div class="cm-row">'+b("library","📚 Library")+b("myPlays","📂 My Plays")+b("matchDay","📋 Match day")+b("save","💾 Save")+'</div>'+
+  '<div class="cm-row">'+b("fix","✏️ Fix this play")+b("stepping","⏯ Step by step")+b("speed","⏩ Speed 1×")+b("ai","🧠 AI coach")+'</div>'+
+  '<div class="cm-row">'+b("smartMenu","⚡ Smart play")+b("training","🏋️ Training")+'</div>'+
+  '<div class="cm-head">Show the lads</div>'+
+  '<div class="cm-row">'+b("show","📺 Full screen")+b("video","🎥 Share video")+'</div>'+
+  '<div class="cm-head">Board</div>'+
+  '<div class="cm-row">'+b("teamSheet","👥 XI")+b("formationMenu","📐 Shape")+b("pressMenu","🔴 Press")+b("opp","🔴 Add opp")+'</div>'+
+  '<div class="cm-row">'+b("ball","⚽ Ball")+b("redo","↷ Redo")+b("clear","🧹 Clear lines")+b("reset","⌂ Reset XI")+'</div>'+
+  '<div class="cm-row">'+b("freeze","🔒 Freeze")+b("newSession","🆕 New")+'</div>'+
+  '</div>'+
+ '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
  /* Record the current play to a video file: the board is redrawn on a canvas frame by frame. */
  let busy=false;
@@ -38,6 +45,7 @@ function boot(){
   c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
   c.font="bold 30px system-ui,sans-serif";c.fillText(st.info?st.info.title:"WEALDSTONE FC",W/2,32,W-30);
   c.font="bold 22px system-ui,sans-serif";c.fillStyle="#ffd84d";c.fillText(document.getElementById("caption")?.textContent||"",W/2,70,W-30);
+  c.fillStyle="#fff";c.fillText(document.getElementById("stepNote")?.textContent||"",W/2,104,W-30);
   for(let i=0;i<8;i++){c.fillStyle=i%2?"#17763a":"#1b833f";c.fillRect(0,TOP+i*H/8,W,H/8+1)}
   c.strokeStyle="#ffffffcc";c.lineWidth=3;c.setLineDash([]);
   c.strokeRect(12,TOP+12,W-24,H-24);c.beginPath();c.moveTo(12,TOP+H/2);c.lineTo(W-12,TOP+H/2);c.stroke();
@@ -75,16 +83,16 @@ function boot(){
   if(busy)return;
   const canvas=document.createElement("canvas");
   if(!window.MediaRecorder||!canvas.captureStream){window.WB.say("THIS PHONE CAN’T MAKE VIDEOS • USE SCREEN RECORD IN FULL SCREEN");return}
-  const W=720,H=1070,TOP=96;canvas.width=W;canvas.height=TOP+H;
+  const W=720,H=1070,TOP=128;canvas.width=W;canvas.height=TOP+H;
   const c=canvas.getContext("2d");
-  if(!window.WB.replay())return;
+  window.__videoRunning=true;if(!window.WB.replay()){window.__videoRunning=false;return}
   const type=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   let rec;const chunks=[];
   try{paint(c,W,H,TOP);rec=new MediaRecorder(canvas.captureStream(30),type?{mimeType:type,videoBitsPerSecond:4e6}:{})}
-  catch(_){window.WB.stop();window.WB.say("VIDEO COULD NOT START ON THIS PHONE");return}
+  catch(_){window.__videoRunning=false;window.WB.stop();window.WB.say("VIDEO COULD NOT START ON THIS PHONE");return}
   busy=true;let ended=0;
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec.onstop=()=>{busy=false;const t=(rec.mimeType||type||"video/webm").split(";")[0];
+  rec.onstop=()=>{busy=false;window.__videoRunning=false;const t=(rec.mimeType||type||"video/webm").split(";")[0];
    if(!chunks.length){window.WB.say("VIDEO CAME OUT EMPTY • TRY AGAIN");return}
    offer(new File(chunks,"wealdstone-play."+(t.includes("mp4")?"mp4":"webm"),{type:t}));window.WB.say("VIDEO READY")};
   rec.start();window.scrollTo(0,0);
@@ -116,6 +124,8 @@ function boot(){
   if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
   if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
   if(id==="library"){closeMore();el("proAiPanel").hidden=false}
+  if(id==="matchDay"){closeMore();window.WB.matchDay();return}
+  if(id==="stepping"){btn.classList.toggle("active",window.WB.step());return}
   if(id==="fix"){closeMore();window.WB.edit();return}
   if(id==="video"){closeMore();video();return}
   if(id==="show"){window.setTool("select");document.body.classList.add("showing");return}

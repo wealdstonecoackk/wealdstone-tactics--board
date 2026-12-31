@@ -43,12 +43,18 @@ button{border:1px solid #343b45;background:#1b2027;color:#fff;border-radius:9px;
 .trail{filter:drop-shadow(0 1px 2px #0009);stroke-linecap:round}.trail.run{stroke-width:3}.trail.pass{stroke-width:3.5}
 #caption{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);z-index:45!important;background:#000c;color:#fff;font-size:13px;font-weight:800;padding:5px 12px;border-radius:14px;white-space:nowrap;pointer-events:none}
 #caption:empty{display:none}
+#stepNote{position:absolute!important;left:8px;right:8px;bottom:8px;z-index:45!important;background:#000d;color:#ffd84d;font-size:14px;font-weight:800;text-align:center;padding:7px 10px;border-radius:10px;pointer-events:none}
+#stepNote:empty{display:none}
+#editNote{grid-column:1/-1;font-size:16px;padding:10px;border-radius:8px;border:1px solid #39455a;background:#fff;color:#111;-webkit-user-select:text;user-select:text}
 @media(max-width:600px){#pitch .player{scale:.8}#pitch #ball{scale:.75}}
 #editBar{display:none}
 body.editing .cm-bar,body.editing #cmMore,body.editing #proAiPanel{display:none!important}
 body.editing #editBar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;bottom:0;z-index:50;background:#0d1117;padding:8px 0}
 #editBar button{min-height:52px;font-weight:800}#editBar p{grid-column:1/-1;margin:0;font-size:13px;color:#ffd84d;text-align:center}
 </style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
 <header class="top"><img src="https://assets.footylogos.com/logos/wealdstone-logo-footylogos.svg" alt="Wealdstone FC" onerror="this.onerror=null;this.src='icon.svg'"><div><h1>WEALDSTONE FC COACH BOARD</h1><p>Professional tactical planning • mobile ready</p></div></header>
@@ -352,7 +358,7 @@ function recordRun(p,x1,y1,x2,y2){
  sequence.push({...a});arrows.push(a);draw();
 }
 function draw(){
- svg.classList.remove("phased");const cap=document.getElementById("caption");if(cap)cap.textContent="";
+ svg.classList.remove("phased");const cap=document.getElementById("caption");if(cap)cap.textContent="";const note=document.getElementById("stepNote");if(note)note.textContent="";
  svg.querySelectorAll(".dyn").forEach(x=>x.remove());
  arrows.filter(a=>!a.shape).forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
 }
@@ -516,6 +522,11 @@ function blockMoves(ball){
  return opps.map((o,i)=>({o,x0:o.x,y0:o.y,x1:home[i].x,y1:home[i].y}));
 }
 /* Only the current step is drawn: dashed = run, yellow = pass. */
+function setNote(text){
+ let n=document.getElementById("stepNote");
+ if(!n){n=document.createElement("div");n.id="stepNote";pitch.appendChild(n)}
+ n.textContent=text||"";
+}
 function showStep(movers,from,to,receiver){
  svg.querySelectorAll(".trail").forEach(x=>x.remove());svg.classList.add("phased");
  const line=(type,a,b,gap)=>{
@@ -534,9 +545,10 @@ function showStep(movers,from,to,receiver){
  const no=p=>"#"+window.shirtNumber(players.indexOf(p));
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
  const parts=[];
- if(to)parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
+ if(to&&!(run.exact||run.phases[playIndex]?.act?.type==="ball"))parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
  const runners=movers.filter(m=>Math.hypot(m.x1-m.x0,m.y1-m.y0)>=4).map(m=>no(m.p));
- if(runners.length)parts.push(runners.join(" ")+(runners.length>1?" run":" runs"));
+ if(runners.length>4)parts.push("Team shifts");
+ else if(runners.length)parts.push(runners.join(" ")+(runners.length>1?" run":" runs"));
  cap.textContent=(playIndex+1)+"/"+run.phases.length+(parts.length?"  "+parts.join("  •  "):"");
 }
 function play(){
@@ -561,7 +573,8 @@ function play(){
   const b=firstPlaybackBall();setBall(b.x,b.y);
   run.start=boardState();playIndex=0;
   const corner=(b.x<8||b.x>92)&&(b.y<8||b.y>92);
-  run.team=!corner&&players.length>=8&&((loaded&&loaded.sig===sig)||planSig===sig);
+  run.exact=!!(loaded&&loaded.sig===sig&&loaded.exact);
+  run.team=!run.exact&&!corner&&players.length>=8&&((loaded&&loaded.sig===sig)||planSig===sig);
   run.ran={};run.block=opps.map(o=>({x:o.x,y:o.y}));run.ball0={x:b.x,y:b.y};
  }
  clearSolutionVisuals();playing=true;runStep();
@@ -831,12 +844,13 @@ function runStep(){
  // Opposition shuffle towards the ball; the nearest one presses it.
  const target=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const presser=opps.map(o=>({o,d:gap(o,target)})).sort((a,b)=>a.d-b.d)[0]?.o;
- const shift=run.team?blockMoves(target):opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
+ const shift=run.team||run.exact?blockMoves(target):opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
  const ease=t=>.5-Math.cos(Math.PI*t)/2;
  const ballTo=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
  const shape=shapeMoves(movers,[receiver],ballTo,passer);
- showStep(movers,from,to,receiver);
+ showStep(movers,from,to||(act?.type==="ball"?{x:act.x,y:act.y}:null),receiver);
+ setNote(act?.note);
  movers.forEach(m=>m.p.el.classList.add("running"));
  const lead=350;
  msg("▶ PLAY • "+(playIndex+1)+"/"+run.phases.length+" • "+(act?.type==="pass"?(movers.length?"MOVE & PASS":"PASS"):act?"BALL":"RUN"));
@@ -856,7 +870,9 @@ function runStep(){
   if(capture)capture[playIndex]={board:boardState(),moved:new Set(movers.filter(m=>!m.shape).map(m=>players.indexOf(m.p))),act:act?{...act}:null};
   if(receiver)receiver.el.classList.add("receiving");
   if(run.team)movers.forEach(m=>{if(!m.shape)run.ran[players.indexOf(m.p)]=playIndex});
-  const token=playToken;setTimeout(()=>{receiver?.el.classList.remove("receiving");if(token===playToken)next()},220/playbackSpeed);
+  const token=playToken;setTimeout(()=>{receiver?.el.classList.remove("receiving");if(token!==playToken)return;
+   if(stepping&&!capture&&!window.__videoRunning&&playIndex+1<run.phases.length){playIndex++;run.from=boardState();playing=false;msg("PAUSED AFTER STEP "+playIndex+" • tap PLAY for the next");return}
+   next()},220/playbackSpeed);
  });
 }
 function animate(ms,fn,done){ms=ms/playbackSpeed;
@@ -885,7 +901,10 @@ function save(suggest){
 }
 function load(){
  const list=readPlays();const m=document.getElementById("modal");m.classList.remove("hidden");
- m.innerHTML='<h2>📂 My Plays</h2><div id="playList"></div><hr><button id="playsClose">Close</button>';
+ m.innerHTML='<h2>📂 My Plays</h2><div id="playList"></div><hr><p>Plays live on this phone only. Send yourself a backup.</p><button id="backupSend">📤 Send backup</button> <button id="backupLoad">📥 Load backup</button><input id="backupFile" type="file" accept=".json,.txt,application/json,text/plain" hidden><hr><button id="playsClose">Close</button>';
+ m.querySelector("#backupSend").onclick=sendBackup;
+ const pickFile=m.querySelector("#backupFile");m.querySelector("#backupLoad").onclick=()=>pickFile.click();
+ pickFile.onchange=()=>{const f=pickFile.files[0];if(f)f.text().then(addBackup)};
  m.querySelector("#playsClose").onclick=()=>m.classList.add("hidden");
  const box=m.querySelector("#playList");
  if(!list||!list.length){box.textContent=list?"No saved plays yet. Tap Save Play to add one.":"Saved plays could not be read.";return}
@@ -925,6 +944,29 @@ const trainingLibrary={
  "pressing-triggers":{title:"Defending • Pressing Triggers",notes:"15 min. Recognise triggers such as a poor touch, backwards pass or isolated receiver. Nearest player presses while teammates cover and squeeze.",formation:"433",players:[[50,88],[18,72],[38,76],[62,76],[82,72],[30,57],[50,63],[70,57],[18,32],[50,25],[82,32]],ball:[38,45],arrows:[{type:"run",i:9,x1:50,y1:25,x2:45,y2:18},{type:"run",i:8,x1:18,y1:32,x2:30,y2:28},{type:"run",i:5,x1:30,y1:57,x2:38,y2:45},{type:"run",i:6,x1:50,y1:63,x2:50,y2:52}]}
 };
 const presetLibrary={"third-man":{"title":"Third Man Through Midfield","formation":"433","why":"Draw their midfield out, then find the free player facing forward.","points":["6 shows to receive, then sets first time","8 starts the run as the ball goes into the 6","Centre-back passes on the front foot"],"notes":"Draw their midfield out, then find the free player facing forward. 6 shows to receive, then sets first time 8 starts the run as the ball goes into the 6 Centre-back passes on the front foot","players":[[50,92],[16,74],[35,82],[65,82],[84,74],[35,58],[50,68],[65,58],[10,42],[50,32],[90,42]],"opps":[{"x":50,"y":6},{"x":18,"y":28},{"x":40,"y":22},{"x":60,"y":22},{"x":82,"y":28},{"x":50,"y":46},{"x":34,"y":56},{"x":66,"y":56},{"x":24,"y":70},{"x":50,"y":74},{"x":76,"y":70}],"ball":[50,92],"arrows":[{"type":"run","i":2,"x1":35,"y1":82,"x2":28,"y2":83},{"type":"run","i":3,"x1":65,"y1":82,"x2":72,"y2":83},{"type":"pass","x1":50,"y1":92,"x2":28,"y2":83,"receiver":2},{"type":"run","i":6,"x1":50,"y1":68,"x2":46,"y2":66},{"type":"pass","x1":28,"y1":83,"x2":46,"y2":66,"receiver":6},{"type":"run","i":5,"x1":35,"y1":58,"x2":30,"y2":62},{"type":"run","i":7,"x1":65,"y1":58,"x2":68,"y2":52},{"type":"pass","x1":46,"y1":66,"x2":30,"y2":62,"receiver":5},{"type":"run","i":9,"x1":50,"y1":32,"x2":52,"y2":40},{"type":"run","i":7,"x1":68,"y1":52,"x2":66,"y2":44},{"type":"pass","x1":30,"y1":62,"x2":52,"y2":40,"receiver":9},{"type":"run","i":7,"x1":66,"y1":44,"x2":62,"y2":36},{"type":"pass","x1":52,"y1":40,"x2":62,"y2":36,"receiver":7},{"type":"run","i":10,"x1":90,"y1":42,"x2":84,"y2":18},{"type":"run","i":9,"x1":52,"y1":40,"x2":48,"y2":20},{"type":"pass","x1":62,"y1":36,"x2":84,"y2":18,"receiver":10}]},"wide-release":{"title":"Full-Back Release, Winger In Behind","formation":"433","why":"Invite pressure inside, then go down the line.","points":["Full-back takes a high, wide position","Winger comes short to drag the defender","Run in behind starts as the full-back receives"],"notes":"Invite pressure inside, then go down the line. Full-back takes a high, wide position Winger comes short to drag the defender Run in behind starts as the full-back receives","players":[[50,92],[16,74],[35,82],[65,82],[84,74],[35,58],[50,68],[65,58],[10,42],[50,32],[90,42]],"opps":[{"x":50,"y":6},{"x":18,"y":28},{"x":40,"y":22},{"x":60,"y":22},{"x":82,"y":28},{"x":50,"y":46},{"x":34,"y":56},{"x":66,"y":56},{"x":24,"y":70},{"x":50,"y":74},{"x":76,"y":70}],"ball":[50,92],"arrows":[{"type":"run","i":1,"x1":16,"y1":74,"x2":8,"y2":66},{"type":"run","i":3,"x1":65,"y1":82,"x2":68,"y2":82},{"type":"pass","x1":50,"y1":92,"x2":68,"y2":82,"receiver":3},{"type":"run","i":2,"x1":35,"y1":82,"x2":30,"y2":80},{"type":"pass","x1":68,"y1":82,"x2":30,"y2":80,"receiver":2},{"type":"run","i":1,"x1":8,"y1":66,"x2":8,"y2":62},{"type":"run","i":8,"x1":10,"y1":42,"x2":10,"y2":48},{"type":"pass","x1":30,"y1":80,"x2":8,"y2":62,"receiver":1},{"type":"run","i":8,"x1":10,"y1":48,"x2":9,"y2":24},{"type":"run","i":5,"x1":35,"y1":58,"x2":24,"y2":50},{"type":"run","i":9,"x1":50,"y1":32,"x2":50,"y2":26},{"type":"pass","x1":8,"y1":62,"x2":10,"y2":22},{"type":"run","i":8,"x1":9,"y1":24,"x2":12,"y2":18},{"type":"run","i":9,"x1":50,"y1":26,"x2":46,"y2":12},{"type":"run","i":10,"x1":90,"y1":42,"x2":62,"y2":14},{"type":"run","i":7,"x1":65,"y1":58,"x2":52,"y2":26},{"type":"pass","x1":10,"y1":22,"x2":46,"y2":12,"receiver":9}]},"switch":{"title":"Overload Left, Switch Right","formation":"433","why":"Pull them to one side and hit the far winger 1v1.","points":["Keep passes short on the overload side","6 receives with an open body","Far winger stays wide until the switch"],"notes":"Pull them to one side and hit the far winger 1v1. Keep passes short on the overload side 6 receives with an open body Far winger stays wide until the switch","players":[[50,92],[16,74],[35,82],[65,82],[84,74],[35,58],[50,68],[65,58],[10,42],[50,32],[90,42]],"opps":[{"x":50,"y":6},{"x":18,"y":28},{"x":40,"y":22},{"x":60,"y":22},{"x":82,"y":28},{"x":50,"y":46},{"x":34,"y":56},{"x":66,"y":56},{"x":24,"y":70},{"x":50,"y":74},{"x":76,"y":70}],"ball":[50,92],"arrows":[{"type":"run","i":2,"x1":35,"y1":82,"x2":28,"y2":80},{"type":"run","i":1,"x1":16,"y1":74,"x2":10,"y2":66},{"type":"pass","x1":50,"y1":92,"x2":28,"y2":80,"receiver":2},{"type":"run","i":5,"x1":35,"y1":58,"x2":24,"y2":58},{"type":"pass","x1":28,"y1":80,"x2":10,"y2":66,"receiver":1},{"type":"run","i":6,"x1":50,"y1":68,"x2":34,"y2":64},{"type":"pass","x1":10,"y1":66,"x2":24,"y2":58,"receiver":5},{"type":"pass","x1":24,"y1":58,"x2":34,"y2":64,"receiver":6},{"type":"run","i":10,"x1":90,"y1":42,"x2":92,"y2":34},{"type":"run","i":4,"x1":84,"y1":74,"x2":84,"y2":62},{"type":"pass","x1":34,"y1":64,"x2":92,"y2":34,"receiver":10},{"type":"run","i":4,"x1":84,"y1":62,"x2":92,"y2":26},{"type":"run","i":9,"x1":50,"y1":32,"x2":52,"y2":18},{"type":"run","i":7,"x1":65,"y1":58,"x2":68,"y2":30},{"type":"run","i":8,"x1":10,"y1":42,"x2":30,"y2":20},{"type":"pass","x1":92,"y1":34,"x2":92,"y2":26,"receiver":4},{"type":"run","i":9,"x1":52,"y1":18,"x2":48,"y2":9},{"type":"run","i":8,"x1":30,"y1":20,"x2":38,"y2":12},{"type":"run","i":7,"x1":68,"y1":30,"x2":60,"y2":18},{"type":"pass","x1":92,"y1":26,"x2":48,"y2":9,"receiver":9}]},"overlap":{"title":"Overlap And Cutback","formation":"433","why":"Full-back goes outside, winger releases, cut it back.","points":["Winger drives inside to take the defender","Overlap call is early and loud","Arrive late at the penalty spot, don't stand there"],"notes":"Full-back goes outside, winger releases, cut it back. Winger drives inside to take the defender Overlap call is early and loud Arrive late at the penalty spot, don't stand there","players":[[50,80],[14,42],[36,58],[64,58],[86,42],[34,36],[50,46],[66,36],[12,22],[50,18],[88,22]],"opps":[{"x":50,"y":3},{"x":20,"y":16},{"x":40,"y":13},{"x":60,"y":13},{"x":80,"y":16},{"x":30,"y":27},{"x":50,"y":26},{"x":70,"y":27},{"x":28,"y":40},{"x":50,"y":42},{"x":72,"y":40}],"ball":[12,22],"arrows":[{"type":"run","i":8,"x1":12,"y1":22,"x2":22,"y2":22},{"type":"run","i":1,"x1":14,"y1":42,"x2":6,"y2":26},{"type":"run","i":1,"x1":6,"y1":26,"x2":8,"y2":8},{"type":"pass","x1":12,"y1":22,"x2":8,"y2":8,"receiver":1},{"type":"run","i":9,"x1":50,"y1":18,"x2":46,"y2":6},{"type":"run","i":10,"x1":88,"y1":22,"x2":66,"y2":9},{"type":"run","i":5,"x1":34,"y1":36,"x2":42,"y2":18},{"type":"run","i":7,"x1":66,"y1":36,"x2":62,"y2":24},{"type":"pass","x1":8,"y1":8,"x2":42,"y2":18,"receiver":5},{"type":"pass","x1":42,"y1":18,"x2":50,"y2":0}]},"underlap":{"title":"Underlap Into The Box","formation":"433","why":"Winger holds width, 8 runs inside the full-back.","points":["Winger stays on the touchline","8 runs through the channel, not towards the ball","Striker takes the centre-backs to the near post"],"notes":"Winger holds width, 8 runs inside the full-back. Winger stays on the touchline 8 runs through the channel, not towards the ball Striker takes the centre-backs to the near post","players":[[50,80],[14,42],[36,58],[64,58],[86,42],[34,36],[50,46],[66,36],[12,22],[50,18],[88,22]],"opps":[{"x":50,"y":3},{"x":20,"y":16},{"x":40,"y":13},{"x":60,"y":13},{"x":80,"y":16},{"x":30,"y":27},{"x":50,"y":26},{"x":70,"y":27},{"x":28,"y":40},{"x":50,"y":42},{"x":72,"y":40}],"ball":[50,46],"arrows":[{"type":"pass","x1":50,"y1":46,"x2":34,"y2":36,"receiver":5},{"type":"pass","x1":34,"y1":36,"x2":12,"y2":22,"receiver":8},{"type":"run","i":5,"x1":34,"y1":36,"x2":24,"y2":10},{"type":"run","i":9,"x1":50,"y1":18,"x2":40,"y2":9},{"type":"pass","x1":12,"y1":22,"x2":24,"y2":10,"receiver":5},{"type":"run","i":9,"x1":40,"y1":9,"x2":44,"y2":6},{"type":"run","i":10,"x1":88,"y1":22,"x2":62,"y2":9},{"type":"run","i":7,"x1":66,"y1":36,"x2":52,"y2":18},{"type":"pass","x1":24,"y1":10,"x2":62,"y2":9,"receiver":10},{"type":"pass","x1":62,"y1":9,"x2":52,"y2":0}]},"counter":{"title":"Counter Attack: 3v2","formation":"433","why":"Win it, play forward early, attack the space.","points":["First pass goes forward","Wingers sprint wide to stretch them","Carrier commits a defender before passing"],"notes":"Win it, play forward early, attack the space. First pass goes forward Wingers sprint wide to stretch them Carrier commits a defender before passing","players":[[50,90],[18,68],[38,74],[62,74],[82,68],[34,58],[50,64],[66,58],[14,44],[50,42],[86,44]],"opps":[{"x":50,"y":6},{"x":14,"y":52},{"x":38,"y":34},{"x":62,"y":34},{"x":86,"y":52},{"x":30,"y":54},{"x":52,"y":56},{"x":68,"y":62},{"x":28,"y":70},{"x":50,"y":70},{"x":60,"y":50}],"ball":[50,64],"arrows":[{"type":"pass","x1":50,"y1":64,"x2":50,"y2":42,"receiver":9},{"type":"run","i":8,"x1":14,"y1":44,"x2":16,"y2":26},{"type":"run","i":10,"x1":86,"y1":44,"x2":84,"y2":26},{"type":"run","i":7,"x1":66,"y1":58,"x2":62,"y2":44},{"type":"pass","x1":50,"y1":42,"x2":62,"y2":44,"receiver":7},{"type":"run","i":10,"x1":84,"y1":26,"x2":78,"y2":14},{"type":"run","i":9,"x1":50,"y1":42,"x2":46,"y2":16},{"type":"run","i":8,"x1":16,"y1":26,"x2":26,"y2":16},{"type":"run","i":7,"x1":62,"y1":44,"x2":62,"y2":30},{"type":"pass","x1":62,"y1":44,"x2":78,"y2":14,"receiver":10},{"type":"run","i":9,"x1":46,"y1":16,"x2":48,"y2":8},{"type":"run","i":8,"x1":26,"y1":16,"x2":38,"y2":9},{"type":"pass","x1":78,"y1":14,"x2":38,"y2":9,"receiver":8},{"type":"pass","x1":38,"y1":9,"x2":48,"y2":0}]},"press-trap":{"title":"High Press: Wide Trap","formation":"433","why":"Show them wide, then lock the touchline.","points":["Striker curves the run to block the switch","Winger presses as the ball travels","8 and full-back jump, others squeeze across"],"notes":"Show them wide, then lock the touchline. Striker curves the run to block the switch Winger presses as the ball travels 8 and full-back jump, others squeeze across","players":[[50,92],[18,62],[38,66],[62,66],[82,62],[36,46],[50,54],[64,46],[20,30],[50,26],[80,30]],"opps":[{"x":50,"y":4},{"x":10,"y":28},{"x":34,"y":16},{"x":66,"y":16},{"x":90,"y":28},{"x":50,"y":30},{"x":36,"y":42},{"x":64,"y":42},{"x":16,"y":56},{"x":50,"y":60},{"x":84,"y":56}],"ball":[50,4],"arrows":[{"type":"ball","x":34,"y":16},{"type":"run","i":9,"x1":50,"y1":26,"x2":46,"y2":18},{"type":"run","i":8,"x1":20,"y1":30,"x2":24,"y2":24},{"type":"run","i":10,"x1":80,"y1":30,"x2":70,"y2":30},{"type":"ball","x":10,"y":28},{"type":"run","i":8,"x1":24,"y1":24,"x2":13,"y2":30},{"type":"run","i":5,"x1":36,"y1":46,"x2":26,"y2":38},{"type":"run","i":1,"x1":18,"y1":62,"x2":14,"y2":48},{"type":"run","i":9,"x1":46,"y1":18,"x2":36,"y2":20},{"type":"run","i":6,"x1":50,"y1":54,"x2":36,"y2":46},{"type":"run","i":2,"x1":38,"y1":66,"x2":30,"y2":62},{"type":"run","i":3,"x1":62,"y1":66,"x2":52,"y2":66},{"type":"run","i":4,"x1":82,"y1":62,"x2":70,"y2":62},{"type":"run","i":7,"x1":64,"y1":46,"x2":54,"y2":42}]},"def-corner":{"title":"Defending A Corner","formation":"433","why":"Zones protect the goal, markers track, one stays up.","points":["Attack the ball, don't wait for it","Three across the six-yard line","Push out together after the clearance"],"notes":"Zones protect the goal, markers track, one stays up. Attack the ball, don't wait for it Three across the six-yard line Push out together after the clearance","players":[[50,97],[60,93],[50,92],[40,93],[46,85],[56,85],[66,89],[34,88],[72,78],[50,55],[30,80]],"opps":[{"x":50,"y":30},{"x":30,"y":62},{"x":70,"y":62},{"x":44,"y":82},{"x":54,"y":82},{"x":62,"y":84},{"x":38,"y":80},{"x":50,"y":76},{"x":97,"y":97},{"x":24,"y":74},{"x":82,"y":72}],"ball":[97,97],"arrows":[{"type":"ball","x":50,"y":88},{"type":"run","i":2,"x1":50,"y1":92,"x2":48,"y2":87},{"type":"ball","x":50,"y":88},{"type":"pass","x1":50,"y1":88,"x2":50,"y2":55,"receiver":9},{"type":"run","i":1,"x1":60,"y1":93,"x2":58,"y2":78},{"type":"run","i":2,"x1":48,"y1":87,"x2":48,"y2":76},{"type":"run","i":3,"x1":40,"y1":93,"x2":40,"y2":78},{"type":"run","i":5,"x1":56,"y1":85,"x2":56,"y2":72},{"type":"run","i":6,"x1":66,"y1":89,"x2":64,"y2":74},{"type":"run","i":7,"x1":34,"y1":88,"x2":36,"y2":74}]},"near-post":{"title":"Corner: Near Post Flick","formation":"433","why":"Flick it on for runners at the back post.","points":["Near-post runner attacks early","Far-post runner holds, then goes","One stays on the edge for the second ball"],"notes":"Flick it on for runners at the back post. Near-post runner attacks early Far-post runner holds, then goes One stays on the edge for the second ball","players":[[50,70],[30,55],[42,26],[58,24],[97,3],[20,48],[50,42],[36,22],[3,3],[50,18],[64,20]],"opps":[{"x":50,"y":2},{"x":40,"y":6},{"x":60,"y":6},{"x":46,"y":10},{"x":54,"y":10},{"x":36,"y":13},{"x":50,"y":13},{"x":62,"y":14},{"x":8,"y":8},{"x":50,"y":26},{"x":70,"y":30}],"ball":[3,3],"arrows":[{"type":"run","i":2,"x1":42,"y1":26,"x2":38,"y2":7},{"type":"run","i":3,"x1":58,"y1":24,"x2":58,"y2":10},{"type":"run","i":5,"x1":20,"y1":48,"x2":44,"y2":14},{"type":"pass","x1":3,"y1":3,"x2":38,"y2":7,"receiver":2},{"type":"run","i":9,"x1":50,"y1":18,"x2":56,"y2":4},{"type":"run","i":3,"x1":58,"y1":10,"x2":64,"y2":6},{"type":"pass","x1":38,"y1":7,"x2":64,"y2":6,"receiver":3},{"type":"pass","x1":64,"y1":6,"x2":52,"y2":0}]},"far-post":{"title":"Corner: Far Post Header","formation":"433","why":"Block the keeper's side and attack the back post.","points":["Screen legally, no holding","Header goes back across goal","Edge player ready for the clearance"],"notes":"Block the keeper's side and attack the back post. Screen legally, no holding Header goes back across goal Edge player ready for the clearance","players":[[50,70],[30,55],[42,26],[58,24],[97,3],[20,48],[50,42],[36,22],[3,3],[50,18],[64,20]],"opps":[{"x":50,"y":2},{"x":40,"y":6},{"x":60,"y":6},{"x":46,"y":10},{"x":54,"y":10},{"x":36,"y":13},{"x":50,"y":13},{"x":62,"y":14},{"x":8,"y":8},{"x":50,"y":26},{"x":70,"y":30}],"ball":[3,3],"arrows":[{"type":"run","i":9,"x1":50,"y1":18,"x2":46,"y2":5},{"type":"run","i":5,"x1":20,"y1":48,"x2":42,"y2":9},{"type":"run","i":3,"x1":58,"y1":24,"x2":68,"y2":9},{"type":"run","i":2,"x1":42,"y1":26,"x2":52,"y2":14},{"type":"pass","x1":3,"y1":3,"x2":68,"y2":9,"receiver":3},{"type":"run","i":9,"x1":46,"y1":5,"x2":50,"y2":4},{"type":"pass","x1":68,"y1":9,"x2":50,"y2":4,"receiver":9},{"type":"pass","x1":50,"y1":4,"x2":48,"y2":0}]},"short-corner":{"title":"Short Corner 2v1","formation":"433","why":"Make 2v1, improve the angle, then deliver.","points":["Receiver shows late","Taker overlaps straight after passing","Runners wait for the cross"],"notes":"Make 2v1, improve the angle, then deliver. Receiver shows late Taker overlaps straight after passing Runners wait for the cross","players":[[50,70],[30,55],[42,26],[58,24],[97,3],[20,48],[50,42],[36,22],[3,3],[50,18],[64,20]],"opps":[{"x":50,"y":2},{"x":40,"y":6},{"x":60,"y":6},{"x":46,"y":10},{"x":54,"y":10},{"x":36,"y":13},{"x":50,"y":13},{"x":62,"y":14},{"x":8,"y":8},{"x":50,"y":26},{"x":70,"y":30}],"ball":[3,3],"arrows":[{"type":"run","i":5,"x1":20,"y1":48,"x2":14,"y2":10},{"type":"pass","x1":3,"y1":3,"x2":14,"y2":10,"receiver":5},{"type":"run","i":8,"x1":3,"y1":3,"x2":6,"y2":16},{"type":"pass","x1":14,"y1":10,"x2":6,"y2":16,"receiver":8},{"type":"run","i":9,"x1":50,"y1":18,"x2":46,"y2":8},{"type":"run","i":3,"x1":58,"y1":24,"x2":62,"y2":9},{"type":"run","i":2,"x1":42,"y1":26,"x2":48,"y2":12},{"type":"pass","x1":6,"y1":16,"x2":62,"y2":9,"receiver":3},{"type":"pass","x1":62,"y1":9,"x2":50,"y2":0}]},"goal-kick":{"title":"Goal Kick: Split And Play Out","formation":"433","why":"Stretch their front line to open the middle.","points":["Centre-backs split to the box corners","6 drops only when the space opens","If it's locked, go to the far full-back"],"notes":"Stretch their front line to open the middle. Centre-backs split to the box corners 6 drops only when the space opens If it's locked, go to the far full-back","players":[[50,95],[10,72],[24,88],[76,88],[90,72],[34,62],[50,74],[66,62],[12,42],[50,36],[88,42]],"opps":[{"x":50,"y":6},{"x":20,"y":30},{"x":40,"y":26},{"x":60,"y":26},{"x":80,"y":30},{"x":50,"y":52},{"x":36,"y":60},{"x":64,"y":60},{"x":30,"y":76},{"x":50,"y":78},{"x":70,"y":76}],"ball":[50,95],"arrows":[{"type":"pass","x1":50,"y1":95,"x2":24,"y2":88,"receiver":2},{"type":"run","i":6,"x1":50,"y1":74,"x2":44,"y2":80},{"type":"pass","x1":24,"y1":88,"x2":44,"y2":80,"receiver":6},{"type":"run","i":4,"x1":90,"y1":72,"x2":88,"y2":66},{"type":"pass","x1":44,"y1":80,"x2":76,"y2":88,"receiver":3},{"type":"run","i":7,"x1":66,"y1":62,"x2":74,"y2":56},{"type":"pass","x1":76,"y1":88,"x2":88,"y2":66,"receiver":4},{"type":"run","i":10,"x1":88,"y1":42,"x2":90,"y2":26},{"type":"run","i":7,"x1":74,"y1":56,"x2":70,"y2":46},{"type":"run","i":9,"x1":50,"y1":36,"x2":54,"y2":30},{"type":"pass","x1":88,"y1":66,"x2":90,"y2":26,"receiver":10}]}};
+/* ===== Defending plays: we move in lines, goal-side of the ball ===== */
+function defencePlay(title,why,points,type,balls,oppShape){
+ const t={high:{up:42,min:48,max:70,gap:15},mid:{up:32,min:62,max:76,gap:13},low:{up:10,min:78,max:86,gap:11}}[type];
+ const lines=[[1,2,3,4],[5,6,7],[8,9,10]],base=formations["433"];
+ const shape=([bx,by])=>{
+  const back=clamp(by+t.up,t.min,t.max),out=[[clamp(50+(bx-50)*.2,40,60),94]];
+  lines.forEach((ids,n)=>ids.forEach(i=>{out[i]=[Math.round(clamp(50+(base[i][0]-50)*(n===2?.85:.72)+(bx-50)*.35,6,94)),Math.round(clamp(back-n*t.gap+(base[i][1]-[0,75,57,30][n+1])*.4,8,90))]}));
+  /* nearest player presses, goal-side of the ball */
+  let near=1,best=1e9;for(let i=1;i<11;i++){const d=Math.hypot((out[i][0]-bx)*.68,out[i][1]-by);if(d<best){best=d;near=i}}
+  out[near]=[Math.round(clamp(bx+(50-bx)*.06,5,95)),Math.round(clamp(by+6,8,92))];
+  return out;
+ };
+ const frames=balls.map(shape),arrows=[];
+ for(let k=1;k<balls.length;k++){
+  frames[k].forEach((q,i)=>{const o=frames[k-1][i];if(Math.hypot(q[0]-o[0],q[1]-o[1])>1)arrows.push({type:"run",i,x1:o[0],y1:o[1],x2:q[0],y2:q[1],shape:Math.hypot(q[0]-o[0],q[1]-o[1])<10})});
+  arrows.push({type:"ball",x:balls[k][0],y:balls[k][1],note:points[k-1]||""});
+ }
+ return{title,formation:"433",why,points,notes:why,exact:true,players:frames[0],opps:oppShape.map(q=>({x:q[0],y:q[1]})),ball:balls[0],arrows};
+}
+const theirShape=[[50,4],[14,22],[36,14],[64,14],[86,22],[50,28],[34,40],[66,40],[18,52],[50,56],[82,52]];
+presetLibrary["high-press"]=defencePlay("High Press: Lock Them Wide","Start high, show them down one side and shut the door.",["Striker presses and curves the run to block the switch","Winger jumps the full-back, midfield slides across","Win it or force it long: back line squeezes up"],"high",[[50,6],[34,16],[12,26],[8,36]],theirShape);
+presetLibrary["mid-block"]=defencePlay("Mid Block: Slide And Screen","Stay compact, let their centre-backs have it and shift as one.",["Front three screen the pass into midfield","Whole block slides across together, far side tucks in","Ball goes wide: that is the trigger to press"],"mid",[[50,26],[30,30],[68,30],[90,42]],[[50,8],[16,34],[36,28],[64,28],[84,34],[50,44],[32,52],[68,52],[14,62],[50,70],[86,62]]);
+presetLibrary["defend-cross"]=defencePlay("Defending A Cross","Get goal-side, drop together and attack the first ball.",["Nearest man stops the cross","Back line drops level with the ball, mark goal-side","Midfield picks up the edge of the box"],"low",[[30,52],[14,66],[8,80],[10,88]],[[50,8],[30,34],[50,30],[70,40],[8,60],[34,60],[60,62],[24,70],[42,80],[56,82],[72,78]]);
 function previewPreset(id){
  const s=presetLibrary[id];if(!s||!boardReady())return;
  const m=document.getElementById("modal");m.classList.remove("hidden");
@@ -946,7 +988,7 @@ function loadPreset(id){
  if(Array.isArray(s.opps))s.opps.slice(0,20).forEach(o=>{if(Number.isFinite(o.x)&&Number.isFinite(o.y))addOppAt(clamp(o.x,1,99),clamp(o.y,1,99),true)});
  setBall(s.ball[0],s.ball[1]);notes.value=s.notes||"";draw();persist();
  document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===formation));
- document.getElementById("modal").classList.add("hidden");loaded={title:s.title,points:s.points||[],sig:JSON.stringify(sequence)};msg(s.title+" • LOADED");
+ document.getElementById("modal").classList.add("hidden");loaded={title:s.title,points:s.points||[],exact:!!s.exact,sig:JSON.stringify(sequence)};msg(s.title+" • LOADED");
 }
 function training(){
  const m=document.getElementById("modal");m.classList.remove("hidden");
@@ -1030,7 +1072,7 @@ function library(){
  '<div class="row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"><button data-libfilter="build" class="active">🟦 Build</button><button data-libfilter="attack">🎯 Attack</button><button data-libfilter="set">🚩 Corners</button><button data-libfilter="defend">🛡️ Defend</button></div>'+
  '<div id="libraryCards" style="margin-top:8px"></div>'+
  '<hr><button id="mSave">💾 Save Current</button> <button id="mLoad">📂 My Plays</button> <button id="mClose">Close</button>';
- const groups={build:[["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"]],attack:[["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"]]};
+ const groups={build:[["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"]],attack:[["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"],["high-press", "🔴 High Press: Lock Them Wide"],["mid-block", "🧱 Mid Block: Slide And Screen"],["defend-cross", "✋ Defending A Cross"]]};
  const renderGroup=(key)=>{
   const box=m.querySelector("#libraryCards");box.innerHTML="";
   groups[key].forEach(([id,label])=>{
@@ -1139,11 +1181,13 @@ function showFrame(){
   playIndex=k-1;showStep(movers,prev.board.ball,f.act?{...f.board.ball}:null,receiver);
  }else{svg.classList.add("phased");const c=document.getElementById("caption");if(c)c.textContent="Start positions"}
  document.getElementById("editText").textContent=(k?"Step "+k+" of "+(frames.length-1):"Start")+" • drag any player, then Next";
+ const note=document.getElementById("editNote");note.value=f.act?.note||"";note.disabled=!f.act;setNote(f.act?.note);
  document.getElementById("editBack").disabled=!k;document.getElementById("editNext").disabled=k===frames.length-1;
 }
 /* A player you drag stays dragged in later steps, until a step where he makes his own run. */
 function keepFrame(){
  const {frames,k}=edit,f=frames[k];
+ if(f.act)f.act.note=document.getElementById("editNote").value.trim();
  players.forEach((p,i)=>{
   const was=f.board.players[i],dx=p.x-was.x,dy=p.y-was.y;if(Math.abs(dx)+Math.abs(dy)<.5)return;
   for(let j=k;j<frames.length;j++){
@@ -1173,7 +1217,7 @@ function endEdit(keep){
 }
 (function(){
  const bar=document.createElement("div");bar.id="editBar";
- bar.innerHTML='<p id="editText">Getting the play ready…</p><button type="button" id="editBack">‹ Back</button><button type="button" id="editNext">Next ›</button><button type="button" id="editSave">💾 Save</button><button type="button" id="editCancel">✕ Cancel</button>';
+ bar.innerHTML='<p id="editText">Getting the play ready…</p><input id="editNote" maxlength="80" placeholder="Coaching words for this step"><button type="button" id="editBack">‹ Back</button><button type="button" id="editNext">Next ›</button><button type="button" id="editSave">💾 Save</button><button type="button" id="editCancel">✕ Cancel</button>';
  pitch.after(bar);
  const go=d=>{if(!edit)return;keepFrame();edit.k=clamp(edit.k+d,0,edit.frames.length-1);showFrame()};
  bar.querySelector("#editBack").onclick=()=>go(-1);bar.querySelector("#editNext").onclick=()=>go(1);
@@ -1181,10 +1225,74 @@ function endEdit(keep){
  document.addEventListener("pointerup",e=>{if(edit&&e.target.closest?.(".player:not(.opp)"))setTimeout(()=>{if(edit){keepFrame();showFrame()}},0)},true);
  bar.querySelector("#editSave").onclick=()=>endEdit(true);bar.querySelector("#editCancel").onclick=()=>endEdit(false);
 })();
-window.WB={edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
+let stepping=false;
+function toggleStepping(){stepping=!stepping;msg(stepping?"STEP BY STEP ON • PLAY stops after each step":"STEP BY STEP OFF");return stepping}
+const matchKey="wealdstone_matchday_v1";
+function readMatch(){try{const d=JSON.parse(localStorage.getItem(matchKey)||"{}");return{notes:String(d.notes||""),plays:Array.isArray(d.plays)?d.plays.filter(p=>p&&p.label&&(p.kind==="lib"||p.kind==="mine")):[]}}catch(_){return{notes:"",plays:[]}}}
+function writeMatch(d){try{localStorage.setItem(matchKey,JSON.stringify(d))}catch(_){msg("COULD NOT SAVE • PHONE STORAGE FULL OR BLOCKED")}}
+function openModal(html){const m=document.getElementById("modal");m.classList.remove("hidden");m.innerHTML=html;return m}
+function loadSaved(play){
+ if(frozen){msg("UNLOCK THE BOARD FIRST");return}
+ stopPlayback();clearSelection();pushHistory();
+ try{restore(play.data);persist();msg("LOADED • "+play.name)}catch(_){history.pop();msg("THAT PLAY COULD NOT BE LOADED")}
+}
+function matchDay(){
+ const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
+ m.querySelector("#mdShape").textContent="Shape: "+(formations[formation]?.name||formation.split("").join("-"));
+ const xi=m.querySelector("#mdXI");xi.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:14px";
+ players.forEach((p,i)=>{const e=document.createElement("div");e.textContent=window.shirtNumber(i)+"  "+names[i];xi.appendChild(e)});
+ const box=m.querySelector("#mdPlays");
+ if(!d.plays.length)box.textContent="No plays picked yet.";
+ d.plays.forEach((p,n)=>{
+  const row=document.createElement("div");row.className="row";
+  const open=document.createElement("button"),del=document.createElement("button");open.textContent="▶ "+p.label;open.style.flex="1";del.textContent="✕";del.setAttribute("aria-label","Remove "+p.label);
+  open.onclick=()=>{
+   if(p.kind==="lib"){previewPreset(p.id);return}
+   const found=(readPlays()||[]).find(x=>x.name===p.label);m.classList.add("hidden");
+   if(found){loadSaved(found);if(sequence.length)replayFromStart()}else msg("THAT SAVED PLAY IS NO LONGER THERE")};
+  del.onclick=()=>{d.plays.splice(n,1);writeMatch(d);matchDay()};
+  row.append(open,del);box.appendChild(row);
+ });
+ const notesBox=m.querySelector("#mdNotes");notesBox.value=d.notes;notesBox.oninput=()=>{d.notes=notesBox.value;writeMatch(d)};
+ m.querySelector("#mdClose").onclick=()=>m.classList.add("hidden");
+ m.querySelector("#mdAdd").onclick=()=>{
+  openModal('<h2>Add a play</h2><div id="mdPick"></div><hr><button id="mdBack">← Back</button>');
+  const pick=m.querySelector("#mdPick"),all=(readPlays()||[]).map(p=>({kind:"mine",label:p.name})).concat(Object.entries(presetLibrary).map(([id,s])=>({kind:"lib",id,label:s.title})));
+  all.filter(a=>!d.plays.some(p=>p.kind===a.kind&&p.label===a.label)).forEach(a=>{const b=document.createElement("button");b.textContent=(a.kind==="mine"?"⭐ ":"")+a.label;b.style.cssText="width:100%;margin-bottom:6px";b.onclick=()=>{d.plays.push(a);writeMatch(d);matchDay()};pick.appendChild(b)});
+  m.querySelector("#mdBack").onclick=matchDay;
+ };
+}
+function sendBackup(){
+ const list=readPlays();if(!list){msg("SAVED PLAYS COULD NOT BE READ");return}
+ const text=JSON.stringify({app:"wealdstone-coach",version:1,plays:list,matchDay:readMatch()});
+ const file=new File([text],"wealdstone-plays.json",{type:"application/json"});
+ const download=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg("BACKUP SAVED TO YOUR DOWNLOADS • "+list.length+" PLAYS")};
+ /* some phones will not share .json, so share it as a text file */
+ const shareable=new File([text],"wealdstone-plays.txt",{type:"text/plain"});
+ if(navigator.canShare?.({files:[shareable]}))navigator.share({files:[shareable]}).catch(e=>{if(e.name!=="AbortError")download()});else download();
+}
+/* Adds what is in the file; never overwrites or deletes what is already on the phone. */
+function addBackup(text){
+ let data;try{data=JSON.parse(text)}catch(_){data=null}
+ const list=readPlays();
+ if(!list||data?.app!=="wealdstone-coach"||!Array.isArray(data.plays)){msg("THAT IS NOT A PLAYS BACKUP • NOTHING CHANGED");return}
+ let added=0;const renamed={};
+ data.plays.forEach(p=>{
+  if(!p||typeof p.name!=="string"||!p.data||!Array.isArray(p.data.players))return;
+  if(list.some(q=>q.name===p.name&&JSON.stringify(q.data)===JSON.stringify(p.data)))return;
+  let name=p.name.slice(0,40),n=2;while(list.some(q=>q.name.toLowerCase()===name.toLowerCase()))name=p.name.slice(0,35)+" ("+n+++")";
+  renamed[p.name]=name;list.push({name,data:p.data});added++;
+ });
+ if(!writePlays(list))return;
+ const mine=readMatch(),theirs=data.matchDay||{};
+ (Array.isArray(theirs.plays)?theirs.plays:[]).forEach(p=>{if(!p||!p.label)return;const label=p.kind==="mine"?renamed[p.label]||p.label:p.label;if(!mine.plays.some(q=>q.kind===p.kind&&q.label===label))mine.plays.push({...p,label})});
+ if(!mine.notes&&theirs.notes)mine.notes=String(theirs.notes);
+ writeMatch(mine);load();msg(added+" PLAY"+(added===1?"":"S")+" ADDED");
+}
+window.WB={matchDay,step:toggleStepping,edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
-if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>("caches" in window)?caches.keys():[]).then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{}));}
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
 })();
 </script>
 </body>
