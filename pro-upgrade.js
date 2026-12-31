@@ -53,6 +53,55 @@ function boot(){
  pitch.after(shell);
  /* Record the current play to a video file: the board is redrawn on a canvas frame by frame. */
  let busy=false;
+ /* Broadcast look: drawn pitch and club shirts. The video export uses the same shapes. */
+ const SHIRT="M12 2 L3 7 L0 16 L7 19 L9 15 L9 34 Q20 37 31 34 L31 15 L33 19 L40 16 L37 7 L28 2 Q20 9 12 2 Z";
+ const KIT={us:["#2f7bff","#0b3fa8","#ffffff"],gk:["#ffe14a","#e0a800","#111111"],them:["#ef4350","#9c0f1c","#ffffff"]};
+ const shirtUrl=([a,b,t])=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 0 44 38"><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient><path d="'+SHIRT+'" fill="url(#g)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 2 Q20 9 28 2 M2 12.5 L8.3 15.5 M38 12.5 L31.7 15.5" fill="none" stroke="'+t+'" stroke-width="2"/></svg>')+'")';
+ const BALL='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><radialGradient id="g" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#b9c0c8"/></radialGradient><circle cx="16" cy="16" r="15" fill="url(#g)" stroke="#111" stroke-width="1.5"/><path fill="#161616" d="M16 10l6 4.4-2.3 7h-7.4l-2.3-7zM16 1.5l4 2.5-4 3-4-3zM30 12l.5 6-4-1.500-1-4.5zM2 12l4.500 0-1 4.500-4 1.500zM8 28.500l1.500-4.500 4.500 2 0 4.500zM24 28.500l-6 2 0-4.500 4.500-2z"/><path stroke="#161616" d="M16 10V7M22 14.400l3.500-1.400M19.700 21.400l2.800 2.600M12.300 21.400L9.500 24M10 14.400L6.500 13"/></svg>')+'")';
+ function marks(W,H){
+  const m=Math.round(W*.04),w=W-2*m,h=H-2*m,cx=W/2,cy=H/2,ux=w/68,uy=h/105,r=9.15*ux,c=ux*1.6;
+  const rect=(x,y,a,b)=>"M"+x+" "+y+"h"+a+"v"+b+"h"+-a+"Z",ring=(x,y,q)=>"M"+(x-q)+" "+y+"a"+q+" "+q+" 0 1 0 "+2*q+" 0a"+q+" "+q+" 0 1 0 "+-2*q+" 0";
+  let lines=rect(m,m,w,h)+"M"+m+" "+cy+"h"+w+ring(cx,cy,r),spots=ring(cx,cy,2.5),nets="";
+  [[m,1],[H-m,-1]].forEach(([y,d])=>{
+   const depth=16.5*uy,spot=y+d*11*uy,edge=y+d*depth,dy=Math.abs(edge-spot),dx=Math.sqrt(Math.max(0,r*r-dy*dy));
+   lines+=rect(cx-20.16*ux,y,40.32*ux,d*depth)+rect(cx-9.16*ux,y,18.32*ux,d*5.5*uy);
+   if(dx)lines+="M"+(cx-dx)+" "+edge+"A"+r+" "+r+" 0 0 "+(d>0?0:1)+" "+(cx+dx)+" "+edge;
+   spots+=ring(cx,spot,2.5);
+   lines+="M"+(m+c)+" "+y+"A"+c+" "+c+" 0 0 "+(d>0?1:0)+" "+m+" "+(y+d*c)+"M"+(W-m-c)+" "+y+"A"+c+" "+c+" 0 0 "+(d>0?0:1)+" "+(W-m)+" "+(y+d*c);
+   const gw=7.32*ux*1.5,gd=-d*m*.8;
+   nets+=rect(cx-gw/2,y,gw,gd);for(let i=1;i<8;i++)nets+="M"+(cx-gw/2+i*gw/8)+" "+y+"v"+gd;nets+="M"+(cx-gw/2)+" "+(y+gd/2)+"h"+gw;
+  });
+  return{lines,spots,nets,m,h};
+ }
+ const art=document.createElementNS("http://www.w3.org/2000/svg","svg");art.id="turf";art.setAttribute("aria-hidden","true");pitch.prepend(art);
+ function drawPitch(){
+  const W=pitch.clientWidth,H=pitch.clientHeight;if(!W||!H)return;
+  const k=marks(W,H);let bands="";
+  for(let i=0;i<12;i+=2)bands+='<rect x="0" y="'+(k.m+i*k.h/12)+'" width="'+W+'" height="'+k.h/12+'" fill="#fff" opacity=".065"/>';
+  art.setAttribute("viewBox","0 0 "+W+" "+H);
+  art.innerHTML='<radialGradient id="light" cx=".5" cy=".5" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>'+bands+'<rect width="'+W+'" height="'+H+'" fill="url(#light)"/><path d="'+k.nets+'" fill="none" stroke="#fff" stroke-opacity=".5"/><path d="'+k.lines+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"/><path d="'+k.spots+'" fill="#fff"/>';
+ }
+ new ResizeObserver(drawPitch).observe(pitch);drawPitch();
+ const skin=document.createElement("style");skin.textContent=`
+  #pitch{background-color:#1d7a3a;border:0!important;border-radius:14px;box-shadow:0 10px 28px #0008}
+  #pitch>#turf{position:absolute!important;inset:0;width:100%;height:100%;z-index:1!important;pointer-events:none}
+  #pitch>.line{display:none}
+  #pitch .zone{justify-content:flex-start;padding:22px 0 0 22px}
+  #pitch .player{filter:none}
+  #pitch .player:before{top:36px;width:30px;height:9px;border:0;border-radius:50%;background:radial-gradient(closest-side,#0009,#0000);z-index:0}
+  #pitch .player:after{top:3px;width:44px;height:38px;border:0;border-radius:0;box-shadow:none;background:${shirtUrl(KIT.us)} center/contain no-repeat;filter:drop-shadow(0 2px 2px #0007)}
+  #pitch .player.gk:after{background-image:${shirtUrl(KIT.gk)}}
+  #pitch .player.opp:after{background-image:${shirtUrl(KIT.them)}}
+  #pitch .player.opp{font-size:0}
+  #pitch .player.press-trigger:after{filter:drop-shadow(0 0 5px #ff6b73) drop-shadow(0 0 3px #fff)}
+  #pitch .player.cover:after{filter:drop-shadow(0 0 5px #ffb84d) drop-shadow(0 0 3px #ffb84d)}
+  #pitch .player.recovery:after{filter:brightness(1.2) drop-shadow(0 0 6px #ffb400)}
+  #pitch .player .num{margin-top:15px;font-size:13px;line-height:1;text-shadow:0 1px 2px #000a}
+  #pitch .player.gk .num{color:#111;text-shadow:none}
+  #playersLayer>.player .nm{top:44px;background:#07101ed9;border-bottom:2px solid #2f7bff;border-radius:4px;padding:1px 6px}
+  #playersLayer>.player.gk .nm{border-bottom-color:#ffd21f}
+  #pitch #ball{width:30px;height:30px;border:0;font-size:0;background:${BALL} center/contain no-repeat;box-shadow:0 4px 7px #0008}`;
+ document.head.appendChild(skin);
  function paint(c,W,H,TOP){
   const st=window.WB.state(),X=v=>v/100*W,Y=v=>TOP+v/100*H;
   c.fillStyle="#0d1117";c.fillRect(0,0,W,TOP+H);
@@ -60,11 +109,11 @@ function boot(){
   c.font="bold 30px system-ui,sans-serif";c.fillText(st.info?st.info.title:"WEALDSTONE FC",W/2,32,W-30);
   c.font="bold 22px system-ui,sans-serif";c.fillStyle="#ffd84d";c.fillText(document.getElementById("caption")?.textContent||"",W/2,70,W-30);
   c.fillStyle="#fff";c.fillText(document.getElementById("stepNote")?.textContent||"",W/2,104,W-30);
-  for(let i=0;i<8;i++){c.fillStyle=i%2?"#17763a":"#1b833f";c.fillRect(0,TOP+i*H/8,W,H/8+1)}
-  c.strokeStyle="#ffffffcc";c.lineWidth=3;c.setLineDash([]);
-  c.strokeRect(12,TOP+12,W-24,H-24);c.beginPath();c.moveTo(12,TOP+H/2);c.lineTo(W-12,TOP+H/2);c.stroke();
-  c.beginPath();c.arc(W/2,TOP+H/2,W*.15,0,7);c.stroke();
-  [[12,1],[H-12,-1]].forEach(([y,d])=>{c.strokeRect(W*.2,TOP+y,W*.6,d*H*.16);c.strokeRect(W*.37,TOP+y,W*.26,d*H*.055)});
+  const k=marks(W,H);
+  c.fillStyle="#1d7a3a";c.fillRect(0,TOP,W,H);c.fillStyle="#ffffff11";for(let i=0;i<12;i+=2)c.fillRect(0,TOP+k.m+i*k.h/12,W,k.h/12);
+  c.setLineDash([]);c.save();c.translate(0,TOP);
+  c.strokeStyle="#ffffff80";c.lineWidth=1.5;c.stroke(new Path2D(k.nets));
+  c.strokeStyle="#ffffffd9";c.lineWidth=3;c.stroke(new Path2D(k.lines));c.fillStyle="#fff";c.fill(new Path2D(k.spots));c.restore();
   pitch.querySelectorAll("line.trail").forEach(l=>{
    const [x1,y1,x2,y2]=["x1","y1","x2","y2"].map(k=>+l.getAttribute(k));
    const ax=x1/1000*W,ay=TOP+y1/700*H,ex=x2/1000*W,ey=TOP+y2/700*H,run=l.classList.contains("run"),a=Math.atan2(ey-ay,ex-ax),back=Math.min(26,Math.hypot(ex-ax,ey-ay)*.4),bx=ex-Math.cos(a)*back,by=ey-Math.sin(a)*back;
@@ -74,12 +123,15 @@ function boot(){
    [2.5,-2.5].forEach(t=>c.lineTo(bx+Math.cos(a+t)*14,by+Math.sin(a+t)*14));c.fill();
   });
   c.setLineDash([]);
-  const disc=(x,y,fill,label)=>{c.beginPath();c.arc(x,y,21,0,7);c.fillStyle=fill;c.fill();c.lineWidth=3;c.strokeStyle="#fff";c.stroke();c.fillStyle=fill==="#f4c20d"?"#111":"#fff";c.font="bold 20px system-ui,sans-serif";c.fillText(label,x,y+1)};
-  st.opps.forEach(o=>disc(X(o.x),Y(o.y),"#c62828",""));
+  const disc=(x,y,[top,low,ink],label)=>{
+   const g=c.createLinearGradient(0,0,0,37);g.addColorStop(0,top);g.addColorStop(1,low);
+   c.save();c.translate(x-28,y-26);c.scale(1.4,1.4);const shape=new Path2D(SHIRT);c.fillStyle=g;c.fill(shape);c.lineWidth=1.6;c.strokeStyle="#fff";c.stroke(shape);c.restore();
+   c.fillStyle=ink;c.font="bold 20px system-ui,sans-serif";c.fillText(label,x,y+4)};
+  st.opps.forEach(o=>disc(X(o.x),Y(o.y),KIT.them,""));
   st.players.forEach((p,i)=>{
-   disc(X(p.x),Y(p.y),i===0?"#f4c20d":"#1857b5",window.shirtNumber(i));
+   disc(X(p.x),Y(p.y),i===0?KIT.gk:KIT.us,window.shirtNumber(i));
    const name=window.WB.name(i);if(/^Player \d+$/.test(name))return;
-   c.font="bold 16px system-ui,sans-serif";c.lineWidth=4;c.strokeStyle="#000a";c.strokeText(name,X(p.x),Y(p.y)+34);c.fillStyle="#fff";c.fillText(name,X(p.x),Y(p.y)+34);
+   c.font="bold 16px system-ui,sans-serif";c.lineWidth=4;c.strokeStyle="#000a";c.strokeText(name,X(p.x),Y(p.y)+38);c.fillStyle="#fff";c.fillText(name,X(p.x),Y(p.y)+38);
   });
   c.beginPath();c.arc(X(st.ball.x)+17,Y(st.ball.y)+15,11,0,7);c.fillStyle="#fff";c.fill();c.lineWidth=4;c.strokeStyle="#111";c.stroke();
  }
