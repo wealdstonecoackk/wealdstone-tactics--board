@@ -39,6 +39,11 @@ button{border:1px solid #343b45;background:#1b2027;color:#fff;border-radius:9px;
 #pitch>.line{position:absolute!important;z-index:2!important}
 #pitch>#ball{position:absolute!important;z-index:30!important}
 .pitch-zones{flex-direction:column-reverse!important}
+#svg.phased .dyn:not(.trail){display:none}
+.trail{filter:drop-shadow(0 1px 2px #0009);stroke-linecap:round}.trail.run{stroke-width:3}.trail.pass{stroke-width:3.5}
+#caption{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);z-index:45!important;background:#000c;color:#fff;font-size:13px;font-weight:800;padding:5px 12px;border-radius:14px;white-space:nowrap;pointer-events:none}
+#caption:empty{display:none}
+@media(max-width:600px){#pitch .player{scale:.8}#pitch #ball{scale:.75}}
 </style>
 </head>
 <body>
@@ -343,6 +348,7 @@ function recordRun(p,x1,y1,x2,y2){
  sequence.push({...a});arrows.push(a);draw();
 }
 function draw(){
+ svg.classList.remove("phased");const cap=document.getElementById("caption");if(cap)cap.textContent="";
  svg.querySelectorAll(".dyn").forEach(x=>x.remove());
  arrows.forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
 }
@@ -459,6 +465,44 @@ function buildPhases(){
  }
  return phases;
 }
+/* Team movement for coach and library plays: everyone without a job slides with the ball. */
+function shapeMoves(movers,busy,ballTo,passer){
+ if(!run.team)return[];
+ const taken=movers.map(m=>({x:m.x1,y:m.y1})).concat(busy.filter(Boolean).map(p=>({x:p.x,y:p.y})));
+ const out=[];
+ players.forEach((p,i)=>{
+  if(p===passer||busy.includes(p)||movers.some(m=>m.p===p))return;
+  const a=run.anchor[i];if(!a)return;
+  const ky=i===0?.15:.38,kx=i===0?.12:.24;
+  let x=clamp(a.x+(ballTo.x-a.bx)*kx,5,95),y=clamp(a.y+clamp((ballTo.y-a.by)*ky,-24,18),i===0?60:9,95);
+  if(taken.some(t=>Math.hypot((t.x-x)*.68,t.y-y)<6))x=clamp(x+(x<50?9:-9),5,95);
+  taken.push({x,y});out.push({p,x0:p.x,y0:p.y,x1:x,y1:y});
+ });
+ return out;
+}
+/* Only the current step is drawn: dashed = run, yellow = pass. */
+function showStep(movers,from,to,receiver){
+ svg.querySelectorAll(".trail").forEach(x=>x.remove());svg.classList.add("phased");
+ const line=(type,a,b,gap)=>{
+  const dx=(b.x-a.x)*.68,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<4)return;
+  const k=Math.max(0,1-gap/len),l=document.createElementNS("http://www.w3.org/2000/svg","line");
+  l.classList.add("dyn","trail",type,"arrow");
+  l.setAttribute("x1",a.x*10);l.setAttribute("y1",a.y*7);
+  l.setAttribute("x2",(a.x+(b.x-a.x)*k)*10);l.setAttribute("y2",(a.y+(b.y-a.y)*k)*7);
+  l.style.color=type==="run"?"#fff":"#ffd84d";svg.appendChild(l);
+ };
+ movers.forEach(m=>line("run",{x:m.x0,y:m.y0},{x:m.x1,y:m.y1},1));
+ if(to)line("pass",from,to,3);
+ let cap=document.getElementById("caption");
+ if(!cap){cap=document.createElement("div");cap.id="caption";pitch.appendChild(cap)}
+ const no=p=>"#"+window.shirtNumber(players.indexOf(p));
+ const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
+ const parts=[];
+ if(to)parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
+ const runners=movers.filter(m=>Math.hypot(m.x1-m.x0,m.y1-m.y0)>=4).map(m=>no(m.p));
+ if(runners.length)parts.push(runners.join(" ")+(runners.length>1?" run":" runs"));
+ cap.textContent=(playIndex+1)+"/"+run.phases.length+(parts.length?"  "+parts.join("  •  "):"");
+}
 function play(){
  ensureBoardIntegrity();
  if(playing){playing=false;cancelAnimationFrame(raf);msg("PAUSED • tap PLAY to resume");return}
@@ -480,6 +524,9 @@ function play(){
   sequence.forEach(a=>{if(a.type==="run"&&players[a.i]&&!placed.has(a.i)){placed.add(a.i);players[a.i].x=a.x1;players[a.i].y=a.y1;renderPlayer(players[a.i])}});
   const b=firstPlaybackBall();setBall(b.x,b.y);
   run.start=boardState();playIndex=0;
+  const corner=(b.x<8||b.x>92)&&(b.y<8||b.y>92);
+  run.team=!corner&&players.length>=8&&((loaded&&loaded.sig===sig)||planSig===sig);
+  run.anchor=players.map(q=>({x:q.x,y:q.y,bx:b.x,by:b.y}));
  }
  clearSolutionVisuals();playing=true;runStep();
 }
@@ -743,19 +790,25 @@ function runStep(){
  const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.4);
  const runTime=movers.length?Math.max(...movers.map(m=>clamp(gap({x:m.x0,y:m.y0},{x:m.x1,y:m.y1})*28,600,1600))):0;
  const passTime=to?clamp(gap(from,to)*13,350,1000):0;
- const total=Math.max(runTime,passTime+(carrier?500:movers.length?150:0),300);
+ const total=Math.max(runTime,passTime+(carrier?500:movers.length?150:0),run.team?800:300);
  const release=to?total-passTime:total;
  // Opposition shuffle towards the ball; the nearest one presses it.
  const target=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const presser=opps.map(o=>({o,d:gap(o,target)})).sort((a,b)=>a.d-b.d)[0]?.o;
  const shift=opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
  const ease=t=>.5-Math.cos(Math.PI*t)/2;
+ const ballTo=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
+ const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
+ const shape=shapeMoves(movers,[receiver],ballTo,passer);
+ showStep(movers,from,to,receiver);
  movers.forEach(m=>m.p.el.classList.add("running"));
+ const lead=350;
  msg("▶ PLAY • "+(playIndex+1)+"/"+run.phases.length+" • "+(act?.type==="pass"?(movers.length?"MOVE & PASS":"PASS"):act?"BALL":"RUN"));
  let origin=null;
- animate(total,t=>{
-  const now=t*total;
+ animate(total+lead,u=>{
+  const now=Math.max(0,u*(total+lead)-lead),t=now/total;
   movers.forEach(m=>{const k=ease(clamp(now/Math.max(total*.6,Math.min(total,runTime)),0,1));m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
+  shape.forEach(m=>{const k=ease(t);m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
   shift.forEach(q=>{const k=ease(t);q.o.x=q.x0+(q.x1-q.x0)*k;q.o.y=q.y0+(q.y1-q.y0)*k;renderOpp(q.o)});
   if(to&&now>=release){
    if(!origin)origin=carrier?{x:carrier.p.x,y:carrier.p.y}:from;
@@ -765,6 +818,7 @@ function runStep(){
  },()=>{
   players.forEach(p=>p.el.classList.remove("running","receiving"));
   if(receiver)receiver.el.classList.add("receiving");
+  if(run.team)[...movers.map(m=>m.p),receiver].forEach(p=>{const i=players.indexOf(p);if(i>=0)run.anchor[i]={x:p.x,y:p.y,bx:ballTo.x,by:ballTo.y}});
   setTimeout(()=>{receiver?.el.classList.remove("receiving");next()},220/playbackSpeed);
  });
 }
@@ -843,9 +897,9 @@ function previewPreset(id){
  m.querySelector("#pLoad").onclick=()=>{stopPlayback();loadPreset(id);document.getElementById("pitch").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>{if(!playing)play()},700)};
  m.querySelector("#pBack").onclick=library;
 }
-let loaded=null;
+let loaded=null,planSig="";
 function boardInfo(){return{players:players.map(p=>({x:p.x,y:p.y})),opps:opps.map(o=>({x:o.x,y:o.y})),ball:{...ballPos},recent:sequence.filter(a=>a.type==="pass"&&Number.isInteger(a.receiver)).map(a=>a.receiver).slice(-4),info:loaded&&loaded.sig===JSON.stringify(sequence)?loaded:null}}
-function runPlan(steps){if(!boardReady())return;pushHistory();sequence=steps.map(a=>({...a}));arrows=steps.map(a=>({...a}));draw();persist();play()}
+function runPlan(steps){if(!boardReady())return;pushHistory();sequence=steps.map(a=>({...a}));planSig=JSON.stringify(sequence);arrows=steps.map(a=>({...a}));draw();persist();play()}
 function boardReady(){if(frozen){document.getElementById("modal").classList.add("hidden");msg("UNLOCK THE BOARD FIRST");return false}stopPlayback();clearSelection();return true}
 function loadPreset(id){
  const s=presetLibrary[id];if(!s)return;

@@ -54,7 +54,7 @@ function boot(){
   if(id==="playerView"){playerView=!playerView;window.setViewMode(playerView?"player":"coach");btn.classList.toggle("active",playerView);return}
   if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
   if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
-  if(id==="library")el("proAiPanel").hidden=false;
+  if(id==="library"){closeMore();el("proAiPanel").hidden=false}
   if(id==="show"){window.setTool("select");document.body.classList.add("showing");return}
   if(tools.includes(id)){window.setTool(id);return}
   if(id==="record"&&window.isRecording()){el("stop").click();return}
