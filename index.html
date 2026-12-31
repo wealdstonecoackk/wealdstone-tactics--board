@@ -1079,7 +1079,8 @@ if(saved){
 }
 boardBooted=true;
 msg("READY • 11 PLAYERS + BALL • PRO COACHING ENGINE • V26");
-window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;window.WB={state:boardInfo,run:runPlan,say:msg};
+window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;function replayFromStart(){if(!sequence.length){msg("LOAD OR RECORD A PLAY FIRST");return false}stopPlayback();clearSelection();if(run.sig===JSON.stringify(sequence)&&run.start)putBoard(run.start);playIndex=0;run.from=null;play();return true}
+window.WB={state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>("caches" in window)?caches.keys():[]).then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{}));}

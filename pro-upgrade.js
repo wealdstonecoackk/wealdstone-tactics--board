@@ -27,9 +27,70 @@ function boot(){
   '<div class="cm-row">'+b("newSession","🆕 New")+b("formationMenu","📐 Shape")+'</div>'+
   '<div class="cm-row">'+b("redo","↷ Redo")+b("clear","🧹 Clear lines")+b("reset","⌂ Reset XI")+b("oppClear","✕ Clear opp")+'</div>'+
   '<div class="cm-row">'+b("training","🏋️ Training")+b("smartMenu","⚡ Smart play")+b("ai","🧠 AI coach")+b("speed","⏩ Speed 1×")+'</div>'+
-  '<div class="cm-row">'+b("playerView","👤 Player view")+b("grid","▦ Grid")+b("freeze","🔒 Freeze")+b("show","📺 Full screen")+'</div></div>'+
+  '<div class="cm-row">'+b("playerView","👤 Player view")+b("grid","▦ Grid")+b("freeze","🔒 Freeze")+b("show","📺 Full screen")+b("video","🎥 Share video")+'</div></div>'+
   '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
+ /* Record the current play to a video file: the board is redrawn on a canvas frame by frame. */
+ let busy=false;
+ function paint(c,W,H,TOP){
+  const st=window.WB.state(),X=v=>v/100*W,Y=v=>TOP+v/100*H;
+  c.fillStyle="#0d1117";c.fillRect(0,0,W,TOP+H);
+  c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
+  c.font="bold 30px system-ui,sans-serif";c.fillText(st.info?st.info.title:"WEALDSTONE FC",W/2,32,W-30);
+  c.font="bold 22px system-ui,sans-serif";c.fillStyle="#ffd84d";c.fillText(document.getElementById("caption")?.textContent||"",W/2,70,W-30);
+  for(let i=0;i<8;i++){c.fillStyle=i%2?"#17763a":"#1b833f";c.fillRect(0,TOP+i*H/8,W,H/8+1)}
+  c.strokeStyle="#ffffffcc";c.lineWidth=3;c.setLineDash([]);
+  c.strokeRect(12,TOP+12,W-24,H-24);c.beginPath();c.moveTo(12,TOP+H/2);c.lineTo(W-12,TOP+H/2);c.stroke();
+  c.beginPath();c.arc(W/2,TOP+H/2,W*.15,0,7);c.stroke();
+  [[12,1],[H-12,-1]].forEach(([y,d])=>{c.strokeRect(W*.2,TOP+y,W*.6,d*H*.16);c.strokeRect(W*.37,TOP+y,W*.26,d*H*.055)});
+  pitch.querySelectorAll("line.trail").forEach(l=>{
+   const [x1,y1,x2,y2]=["x1","y1","x2","y2"].map(k=>+l.getAttribute(k));
+   const ax=x1/1000*W,ay=TOP+y1/700*H,ex=x2/1000*W,ey=TOP+y2/700*H,run=l.classList.contains("run"),a=Math.atan2(ey-ay,ex-ax),back=Math.min(26,Math.hypot(ex-ax,ey-ay)*.4),bx=ex-Math.cos(a)*back,by=ey-Math.sin(a)*back;
+   c.strokeStyle=c.fillStyle=run?"#fff":"#ffd84d";c.lineWidth=run?5:6;c.setLineDash(run?[14,10]:[]);
+   c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
+   c.beginPath();c.moveTo(bx+Math.cos(a)*10,by+Math.sin(a)*10);
+   [2.5,-2.5].forEach(t=>c.lineTo(bx+Math.cos(a+t)*14,by+Math.sin(a+t)*14));c.fill();
+  });
+  c.setLineDash([]);
+  const disc=(x,y,fill,label)=>{c.beginPath();c.arc(x,y,21,0,7);c.fillStyle=fill;c.fill();c.lineWidth=3;c.strokeStyle="#fff";c.stroke();c.fillStyle=fill==="#f4c20d"?"#111":"#fff";c.font="bold 20px system-ui,sans-serif";c.fillText(label,x,y+1)};
+  st.opps.forEach(o=>disc(X(o.x),Y(o.y),"#c62828",""));
+  st.players.forEach((p,i)=>{
+   disc(X(p.x),Y(p.y),i===0?"#f4c20d":"#1857b5",window.shirtNumber(i));
+   const name=window.WB.name(i);if(/^Player \d+$/.test(name))return;
+   c.font="bold 16px system-ui,sans-serif";c.lineWidth=4;c.strokeStyle="#000a";c.strokeText(name,X(p.x),Y(p.y)+34);c.fillStyle="#fff";c.fillText(name,X(p.x),Y(p.y)+34);
+  });
+  c.beginPath();c.arc(X(st.ball.x)+17,Y(st.ball.y)+15,11,0,7);c.fillStyle="#fff";c.fill();c.lineWidth=4;c.strokeStyle="#111";c.stroke();
+ }
+ function offer(file){
+  const m=el("modal");m.classList.remove("hidden");
+  const url=URL.createObjectURL(file);
+  m.innerHTML='<h2>🎥 Your video</h2><video controls playsinline muted style="width:100%;max-height:55vh"></video><button id="vShare" class="primary-action">📤 Share</button> <a id="vSave">⬇ Save to phone</a> <button id="vClose">Close</button>';
+  m.querySelector("video").src=url;
+  const save=m.querySelector("#vSave");save.href=url;save.download=file.name;
+  const share=m.querySelector("#vShare");
+  if(!navigator.canShare?.({files:[file]}))share.remove();else share.onclick=()=>navigator.share({files:[file]}).catch(()=>{});
+  m.querySelector("#vClose").onclick=()=>{m.classList.add("hidden");m.innerHTML="";URL.revokeObjectURL(url)};
+ }
+ function video(){
+  if(busy)return;
+  const canvas=document.createElement("canvas");
+  if(!window.MediaRecorder||!canvas.captureStream){window.WB.say("THIS PHONE CAN’T MAKE VIDEOS • USE SCREEN RECORD IN FULL SCREEN");return}
+  const W=720,H=1070,TOP=96;canvas.width=W;canvas.height=TOP+H;
+  const c=canvas.getContext("2d");
+  if(!window.WB.replay())return;
+  const type=["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  let rec;const chunks=[];
+  try{paint(c,W,H,TOP);rec=new MediaRecorder(canvas.captureStream(30),type?{mimeType:type,videoBitsPerSecond:4e6}:{})}
+  catch(_){window.WB.stop();window.WB.say("VIDEO COULD NOT START ON THIS PHONE");return}
+  busy=true;let ended=0;
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{busy=false;const t=(rec.mimeType||type||"video/webm").split(";")[0];
+   if(!chunks.length){window.WB.say("VIDEO CAME OUT EMPTY • TRY AGAIN");return}
+   offer(new File(chunks,"wealdstone-play."+(t.includes("mp4")?"mp4":"webm"),{type:t}));window.WB.say("VIDEO READY")};
+  rec.start();window.scrollTo(0,0);
+  const timer=setInterval(()=>{paint(c,W,H,TOP);
+   if(window.isPlaying())ended=0;else if(!ended)ended=Date.now();else if(Date.now()-ended>900){clearInterval(timer);rec.stop()}},33);
+ }
  const showBar=document.createElement("div");showBar.id="showBar";
  showBar.innerHTML='<button type="button" id="showPlay">▶ Play</button><button type="button" id="showExit">✕ Exit full screen</button>';
  document.body.appendChild(showBar);
@@ -55,6 +116,7 @@ function boot(){
   if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
   if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
   if(id==="library"){closeMore();el("proAiPanel").hidden=false}
+  if(id==="video"){closeMore();video();return}
   if(id==="show"){window.setTool("select");document.body.classList.add("showing");return}
   if(tools.includes(id)){window.setTool(id);return}
   if(id==="record"&&window.isRecording()){el("stop").click();return}
