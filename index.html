@@ -545,7 +545,7 @@ function showStep(movers,from,to,receiver){
  const no=p=>"#"+window.shirtNumber(players.indexOf(p));
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
  const parts=[];
- if(to&&!(run.exact||run.phases[playIndex]?.act?.type==="ball"))parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
+ if(to&&run.phases[playIndex]?.act?.type!=="ball")parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
  const runners=movers.filter(m=>Math.hypot(m.x1-m.x0,m.y1-m.y0)>=4).map(m=>no(m.p));
  if(runners.length>4)parts.push("Team shifts");
  else if(runners.length)parts.push(runners.join(" ")+(runners.length>1?" run":" runs"));
@@ -967,6 +967,60 @@ const theirShape=[[50,4],[14,22],[36,14],[64,14],[86,22],[50,28],[34,40],[66,40]
 presetLibrary["high-press"]=defencePlay("High Press: Lock Them Wide","Start high, show them down one side and shut the door.",["Striker presses and curves the run to block the switch","Winger jumps the full-back, midfield slides across","Win it or force it long: back line squeezes up"],"high",[[50,6],[34,16],[12,26],[8,36]],theirShape);
 presetLibrary["mid-block"]=defencePlay("Mid Block: Slide And Screen","Stay compact, let their centre-backs have it and shift as one.",["Front three screen the pass into midfield","Whole block slides across together, far side tucks in","Ball goes wide: that is the trigger to press"],"mid",[[50,26],[30,30],[68,30],[90,42]],[[50,8],[16,34],[36,28],[64,28],[84,34],[50,44],[32,52],[68,52],[14,62],[50,70],[86,62]]);
 presetLibrary["defend-cross"]=defencePlay("Defending A Cross","Get goal-side, drop together and attack the first ball.",["Nearest man stops the cross","Back line drops level with the ball, mark goal-side","Midfield picks up the edge of the box"],"low",[[30,52],[14,66],[8,80],[10,88]],[[50,8],[30,34],[50,30],[70,40],[8,60],[34,60],[60,62],[24,70],[42,80],[56,82],[72,78]]);
+/* ===== Attacking and set-piece plays. Each step: who runs where, then where the ball goes. ===== */
+function theirBlock(bx,by){return theirShape.map((q,i)=>({x:Math.round(clamp(q[0]+(i?(bx-50)*.2:0),4,96)),y:Math.round(clamp(q[1]+(i?clamp((by-50)*.25,-8,12):0),4,92))}))}
+function attackPlay(title,why,points,ball,place,steps,setPiece){
+ const at=teamSlots({x:ball[0],y:ball[1]}).map(q=>[Math.round(q.x),Math.round(q.y)]);
+ Object.entries(place).forEach(([i,q])=>at[i]=q.slice());
+ const start=at.map(q=>q.slice()),arrows=[];let from=ball;
+ steps.forEach(([runs,to,note])=>{
+  Object.entries(runs).forEach(([i,q])=>{arrows.push({type:"run",i:+i,x1:at[i][0],y1:at[i][1],x2:q[0],y2:q[1]});at[i]=q.slice()});
+  const end=Array.isArray(to)?to:at[to];
+  arrows.push({type:"pass",x1:from[0],y1:from[1],x2:end[0],y2:end[1],...(Array.isArray(to)?{}:{receiver:to}),note:note||""});from=end.slice();
+ });
+ return{title,formation:"433",why,points,notes:why,exact:!!setPiece,players:start,opps:theirBlock(ball[0],ball[1]),ball,arrows};
+}
+Object.assign(presetLibrary,{
+"beat-press":attackPlay("Beat The Press: Bounce Off The 6","Invite them on, play off the 6 and find the spare full-back.",["Centre-backs split wide","6 shows, sets first time","Far full-back is the free man"],[50,93],{2:[30,86],3:[70,86],6:[50,76]},
+ [[{},2,"Draw their striker across"],[{6:[42,76]},6,"6 shows on the half-turn"],[{},3,"Set it first time"],[{4:[90,64]},4,"Full-back is free: go"],[{7:[76,50]},7]]),
+"long-second":attackPlay("Go Long: Win The Second Ball","When they squeeze up, go over them and pack the drop zone.",["Striker competes, wingers go beyond","Midfield three get round the drop","Back line squeezes up behind it"],[50,93],{9:[50,38],8:[16,40],10:[84,40]},
+ [[{5:[40,48],6:[50,52],7:[60,46]},9,"Keeper aims for the striker"],[{8:[24,22],10:[76,22]},7,"Flick down to the runner"],[{},10,"Play the winger in first time"]]),
+"one-two":attackPlay("One-Two Down The Right","Beat the full-back with a wall pass.",["Winger drives inside first","Striker is the wall","Get to the byline and cut it back"],[80,40],{10:[84,40],9:[62,28],4:[78,56]},
+ [[{10:[76,32]},10,"Winger takes him on"],[{9:[66,24]},9,"Into the striker's feet"],[{10:[82,13]},10,"Spin and go"],[{9:[52,9],8:[36,10],7:[58,20]},9,"Cut it back"],[{},[52,0]]]),
+"through-ball":attackPlay("Slide It In Behind","Striker drops, winger runs into the space he leaves.",["Striker comes short to drag the centre-back","Winger starts his run on the pass back","Weight it in front of the runner"],[50,52],{9:[50,30],8:[16,34],10:[84,34]},
+ [[{9:[50,40]},9,"Drag the centre-back out"],[{},7,"Set it back"],[{8:[36,13],10:[80,20]},8,"In behind!"],[{9:[56,12]},9,"Square it"],[{},[52,0]]]),
+"cross-three":attackPlay("Cross: Near, Far And Edge","Three targets every time the ball goes wide.",["Striker attacks near post","Far winger arrives at the back post","One midfielder holds the edge"],[88,30],{10:[90,30],9:[54,24],8:[24,24],4:[76,44]},
+ [[{4:[93,18]},4,"Overlap: give him the ball"],[{9:[57,9],8:[38,8],7:[52,19]},8,"Stand it up to the back post"],[{},[52,0]]]),
+"win-and-go":attackPlay("Win It And Go","First look forward the moment we win it.",["First pass forward","Wingers sprint the channels","Four into the box, two hold"],[50,62],{9:[50,42],8:[18,50],10:[82,50]},
+ [[{8:[20,30],10:[80,30]},9,"Forward first"],[{7:[62,42]},7],[{10:[68,14]},10,"Release the runner"],[{9:[48,10],8:[34,11]},8,"Across the box"],[{},[47,0]]]),
+"long-throw":attackPlay("Long Throw Into The Box","Treat it like a corner.",["Big man flicks at the near post","Runners arrive, don't stand","One on the edge for the clearance"],[3,24],{1:[3,24],2:[36,18],3:[58,20],9:[26,11],8:[12,30],10:[66,14],7:[40,30],6:[52,44],5:[24,36],4:[76,50]},
+ [[{9:[28,8]},9,"Hit the near-post man"],[{2:[46,7],10:[58,8],3:[52,12]},2,"Flick it on"],[{},[49,0]]],true),
+"quick-throw":attackPlay("Quick Throw: Third Man Down The Line","Take it before they're set.",["Ball ready, throw early","Receiver gives it straight back inside","Third man runs down the line"],[97,44],{4:[97,44],10:[88,36],7:[78,42],9:[60,28]},
+ [[{10:[90,44]},10,"Check towards the throw"],[{},7,"Set it inside"],[{10:[92,18]},10,"Spin down the line"],[{9:[52,10],8:[36,11]},9,"Early cross"],[{},[50,0]]],true),
+"free-kick":attackPlay("Free Kick: Dummy And Deliver","One runs over it, the other delivers late.",["First man runs over the ball","Runners go on the delivery, not before","Far post man stays onside"],[20,24],{5:[20,24],8:[16,30],9:[46,22],2:[52,22],3:[58,22],10:[70,22],7:[44,36],6:[56,44],1:[24,48],4:[74,50]},
+ [[{8:[26,16]},5,"Dummy run over the ball"],[{9:[40,8],2:[50,9],3:[60,8],10:[68,10]},3,"Whip it far side"],[{},[52,0]]],true)
+});
+presetLibrary["counter-press"]=defencePlay("Counter-Press: Five Seconds","Lose it, hunt it. If we can't win it in five, drop.",["Nearest man goes straight away","Others lock the passes around him","Not won in five seconds: recover the shape"],"high",[[60,32],[66,26],[50,22],[34,28]],theirShape);
+presetLibrary["low-block"]=defencePlay("Low Block: Protect The Lead","Narrow and deep, show them wide, clear your lines.",["Stay narrow, protect the middle","Slide across, don't dive in","Head it away and step up together"],"low",[[50,58],[20,66],[50,62],[86,72]],[[50,8],[16,48],[36,40],[64,40],[84,48],[50,56],[34,66],[66,66],[14,76],[50,80],[88,76]]);
+/* ===== Match-day quick tactics ===== */
+const quickTactics=[
+ {name:"🚀 Start fast",shape:"433",say:["Press their first pass","First ball forward","Win the first 50-50s"],plays:["high-press","win-and-go"]},
+ {name:"🔥 They press high",shape:"433",say:["Split the centre-backs","Play off the 6, find the free full-back","No joy? Go long and win the second ball"],plays:["beat-press","long-second"]},
+ {name:"🧱 They sit deep",shape:"433",say:["Move it quickly side to side","Full-backs give the width","Three in the box for every cross"],plays:["switch","cross-three","one-two"]},
+ {name:"⚔️ Losing midfield",shape:"4231",say:["Two screen, 10 drops in","Stay close to each other","Play round them, not through them"],plays:["third-man","mid-block"]},
+ {name:"🎯 Need a goal",shape:"352",say:["Get it forward early","Load the box","Every throw and free kick goes in"],plays:["long-second","long-throw","free-kick"]},
+ {name:"🛡️ Protect the lead",shape:"4141",say:["Narrow and compact","No silly fouls near our box","Keep the ball in their corners"],plays:["low-block","mid-block"]},
+ {name:"⚡ Giving it away",shape:"433",say:["Two-touch, keep it simple","Lose it, press for five seconds","Then recover the shape"],plays:["counter-press","third-man"]},
+ {name:"🔁 Just conceded",shape:"433",say:["Heads up, stay in shape","Next five minutes: win your duels","No rushing, get a foothold"],plays:["mid-block","goal-kick"]}
+];
+function showTactic(t){
+ const m=openModal('<h2></h2><ul></ul><button id="qShape">📐 Put us in this shape</button><h3>Plays for it</h3><div id="qPlays"></div><hr><button id="qBack">← Back</button>');
+ m.querySelector("h2").textContent=t.name+" • "+t.shape.split("").join("-");
+ t.say.forEach(x=>{const li=document.createElement("li");li.textContent=x;li.style.cssText="font-size:17px;margin-bottom:6px";m.querySelector("ul").appendChild(li)});
+ m.querySelector("#qShape").onclick=()=>{m.classList.add("hidden");setFormation(t.shape)};
+ t.plays.forEach(id=>{const b=document.createElement("button");b.textContent="▶ "+presetLibrary[id].title;b.style.cssText="width:100%;margin-bottom:6px";b.onclick=()=>previewPreset(id);m.querySelector("#qPlays").appendChild(b)});
+ m.querySelector("#qBack").onclick=matchDay;
+}
 function previewPreset(id){
  const s=presetLibrary[id];if(!s||!boardReady())return;
  const m=document.getElementById("modal");m.classList.remove("hidden");
@@ -1072,7 +1126,7 @@ function library(){
  '<div class="row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"><button data-libfilter="build" class="active">🟦 Build</button><button data-libfilter="attack">🎯 Attack</button><button data-libfilter="set">🚩 Corners</button><button data-libfilter="defend">🛡️ Defend</button></div>'+
  '<div id="libraryCards" style="margin-top:8px"></div>'+
  '<hr><button id="mSave">💾 Save Current</button> <button id="mLoad">📂 My Plays</button> <button id="mClose">Close</button>';
- const groups={build:[["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"]],attack:[["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"],["high-press", "🔴 High Press: Lock Them Wide"],["mid-block", "🧱 Mid Block: Slide And Screen"],["defend-cross", "✋ Defending A Cross"]]};
+ const groups={build:[["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"],["beat-press","🧲 Beat The Press: Off The 6"],["long-second","🎈 Go Long: Second Ball"]],attack:[["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"],["one-two","↔️ One-Two Down The Right"],["through-ball","🗡️ Slide It In Behind"],["cross-three","🎯 Cross: Near, Far, Edge"],["win-and-go","💨 Win It And Go"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"],["long-throw","🤾 Long Throw Into The Box"],["quick-throw","⏱️ Quick Throw Down The Line"],["free-kick","🎯 Free Kick: Dummy And Deliver"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"],["high-press", "🔴 High Press: Lock Them Wide"],["mid-block", "🧱 Mid Block: Slide And Screen"],["defend-cross", "✋ Defending A Cross"],["counter-press","🐝 Counter-Press: 5 Seconds"],["low-block","🔒 Low Block: Protect The Lead"]]};
  const renderGroup=(key)=>{
   const box=m.querySelector("#libraryCards");box.innerHTML="";
   groups[key].forEach(([id,label])=>{
@@ -1237,10 +1291,11 @@ function loadSaved(play){
  try{restore(play.data);persist();msg("LOADED • "+play.name)}catch(_){history.pop();msg("THAT PLAY COULD NOT BE LOADED")}
 }
 function matchDay(){
- const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
+ const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><h3>What\'s happening?</h3><div id="mdQuick" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
  m.querySelector("#mdShape").textContent="Shape: "+(formations[formation]?.name||formation.split("").join("-"));
  const xi=m.querySelector("#mdXI");xi.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:14px";
  players.forEach((p,i)=>{const e=document.createElement("div");e.textContent=window.shirtNumber(i)+"  "+names[i];xi.appendChild(e)});
+ quickTactics.forEach(t=>{const b=document.createElement("button");b.textContent=t.name;b.style.minHeight="48px";b.onclick=()=>showTactic(t);m.querySelector("#mdQuick").appendChild(b)});
  const box=m.querySelector("#mdPlays");
  if(!d.plays.length)box.textContent="No plays picked yet.";
  d.plays.forEach((p,n)=>{
