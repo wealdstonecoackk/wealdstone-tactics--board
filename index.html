@@ -469,20 +469,51 @@ function buildPhases(){
  }
  return phases;
 }
-/* Team movement for coach and library plays: everyone without a job slides with the ball. */
+/* Team shape for coach and library plays. Each line of the formation (back line, midfield, front)
+   moves as one unit with the ball; only players given a run leave it. */
+function teamSlots(ball){
+ const f=formations[formation]||formations["433"],lines=[];
+ f.map((q,i)=>i).slice(1).sort((a,b)=>f[b][1]-f[a][1]).forEach(i=>{
+  const last=lines[lines.length-1];
+  if(last&&f[last[last.length-1]][1]-f[i][1]<=8)last.push(i);else lines.push([i]);
+ });
+ const back=clamp(ball.y+16,42,84),front=clamp(back-36,10,52),out=[];
+ out[0]={x:50+(ball.x-50)*.12,y:clamp(back+15,72,93)};
+ lines.forEach((ids,n)=>{
+  const height=lines.length>1?back+(front-back)*n/(lines.length-1):back,mean=ids.reduce((t,i)=>t+f[i][1],0)/ids.length;
+  ids.forEach(i=>{
+   const wide=Math.abs(f[i][0]-50)>25,ballSide=(f[i][0]-50)*(ball.x-50)>0&&Math.abs(ball.x-50)>15;
+   out[i]={x:clamp(50+(f[i][0]-50)*1.08+(ball.x-50)*.18,6,94),y:clamp(height+(f[i][1]-mean)*.6-(n===0&&wide&&ballSide?8:0),9,88),line:n};
+  });
+ });
+ return out;
+}
 function shapeMoves(movers,busy,ballTo,passer){
  if(!run.team)return[];
  const taken=movers.map(m=>({x:m.x1,y:m.y1})).concat(busy.filter(Boolean).map(p=>({x:p.x,y:p.y})));
- const out=[];
+ const slots=teamSlots(ballTo),out=[];
  players.forEach((p,i)=>{
   if(p===passer||busy.includes(p)||movers.some(m=>m.p===p))return;
-  const a=run.anchor[i];if(!a)return;
-  const ky=i===0?.15:.38,kx=i===0?.12:.24;
-  let x=clamp(a.x+(ballTo.x-a.bx)*kx,5,95),y=clamp(a.y+clamp((ballTo.y-a.by)*ky,-24,18),i===0?60:9,95);
-  if(taken.some(t=>Math.hypot((t.x-x)*.68,t.y-y)<6))x=clamp(x+(x<50?9:-9),5,95);
+  /* A runner holds his run for a step, and doesn't jog backwards while the ball goes forward. */
+  if(run.ran[i]!==undefined&&playIndex-run.ran[i]<=1)return;
+  const t={...slots[i]};if(!t)return;
+  if(run.ran[i]!==undefined&&slots[i].line>0&&ballTo.y<=ballPos.y)t.y=Math.min(t.y,p.y);
+  const far=Math.hypot((t.x-p.x)*.68,t.y-p.y),k=far>14?14/far:1;
+  let x=p.x+(t.x-p.x)*k,y=p.y+(t.y-p.y)*k;
+  if(taken.some(q=>Math.hypot((q.x-x)*.68,q.y-y)<6))x=clamp(x+(x<50?9:-9),5,95);
   taken.push({x,y});out.push({p,x0:p.x,y0:p.y,x1:x,y1:y});
  });
  return out;
+}
+/* Opposition keep their block, slide it with the ball, and only the nearest one steps out. */
+function blockMoves(ball){
+ const keeper=opps.reduce((k,o,i)=>k<0||o.y<opps[k].y?i:k,-1);
+ const home=opps.map((o,i)=>{const b=run.block[i]||{x:o.x,y:o.y};
+  return{x:clamp(b.x+(ball.x-run.ball0.x)*(i===keeper?.08:.22),4,96),y:i===keeper?b.y:clamp(b.y+clamp((ball.y-run.ball0.y)*.22,-9,9),Math.min(b.y,(run.block[keeper]?.y||6)+10),96)}});
+ let press=-1,best=1e9;
+ home.forEach((h,i)=>{const d=Math.hypot((h.x-ball.x)*.68,h.y-ball.y);if(i!==keeper&&d<best){best=d;press=i}});
+ if(press>=0&&best>6){const h=home[press],k=Math.min(.6,1-6/best);h.x+=(ball.x-h.x)*k;h.y+=(ball.y-h.y)*k}
+ return opps.map((o,i)=>({o,x0:o.x,y0:o.y,x1:home[i].x,y1:home[i].y}));
 }
 /* Only the current step is drawn: dashed = run, yellow = pass. */
 function showStep(movers,from,to,receiver){
@@ -531,7 +562,7 @@ function play(){
   run.start=boardState();playIndex=0;
   const corner=(b.x<8||b.x>92)&&(b.y<8||b.y>92);
   run.team=!corner&&players.length>=8&&((loaded&&loaded.sig===sig)||planSig===sig);
-  run.anchor=players.map(q=>({x:q.x,y:q.y,bx:b.x,by:b.y}));
+  run.ran={};run.block=opps.map(o=>({x:o.x,y:o.y}));run.ball0={x:b.x,y:b.y};
  }
  clearSolutionVisuals();playing=true;runStep();
 }
@@ -795,12 +826,12 @@ function runStep(){
  const gap=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.4);
  const runTime=movers.length?Math.max(...movers.map(m=>clamp(gap({x:m.x0,y:m.y0},{x:m.x1,y:m.y1})*28,600,1600))):0;
  const passTime=to?clamp(gap(from,to)*13,350,1000):0;
- const total=Math.max(runTime,passTime+(carrier?500:movers.length?150:0),run.team?800:300);
+ const total=Math.max(runTime,passTime+(carrier?500:movers.length?150:0),run.team?1100:300);
  const release=to?total-passTime:total;
  // Opposition shuffle towards the ball; the nearest one presses it.
  const target=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const presser=opps.map(o=>({o,d:gap(o,target)})).sort((a,b)=>a.d-b.d)[0]?.o;
- const shift=opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
+ const shift=run.team?blockMoves(target):opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
  const ease=t=>.5-Math.cos(Math.PI*t)/2;
  const ballTo=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
@@ -824,7 +855,7 @@ function runStep(){
   players.forEach(p=>p.el.classList.remove("running","receiving"));
   if(capture)capture[playIndex]={board:boardState(),moved:new Set(movers.filter(m=>!m.shape).map(m=>players.indexOf(m.p))),act:act?{...act}:null};
   if(receiver)receiver.el.classList.add("receiving");
-  if(run.team)[...movers.map(m=>m.p),receiver].forEach(p=>{const i=players.indexOf(p);if(i>=0)run.anchor[i]={x:p.x,y:p.y,bx:ballTo.x,by:ballTo.y}});
+  if(run.team)movers.forEach(m=>{if(!m.shape)run.ran[players.indexOf(m.p)]=playIndex});
   const token=playToken;setTimeout(()=>{receiver?.el.classList.remove("receiving");if(token===playToken)next()},220/playbackSpeed);
  });
 }
