@@ -44,6 +44,10 @@ button{border:1px solid #343b45;background:#1b2027;color:#fff;border-radius:9px;
 #caption{position:absolute!important;left:50%;top:6px;transform:translateX(-50%);z-index:45!important;background:#000c;color:#fff;font-size:13px;font-weight:800;padding:5px 12px;border-radius:14px;white-space:nowrap;pointer-events:none}
 #caption:empty{display:none}
 @media(max-width:600px){#pitch .player{scale:.8}#pitch #ball{scale:.75}}
+#editBar{display:none}
+body.editing .cm-bar,body.editing #cmMore,body.editing #proAiPanel{display:none!important}
+body.editing #editBar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;bottom:0;z-index:50;background:#0d1117;padding:8px 0}
+#editBar button{min-height:52px;font-weight:800}#editBar p{grid-column:1/-1;margin:0;font-size:13px;color:#ffd84d;text-align:center}
 </style>
 </head>
 <body>
@@ -350,7 +354,7 @@ function recordRun(p,x1,y1,x2,y2){
 function draw(){
  svg.classList.remove("phased");const cap=document.getElementById("caption");if(cap)cap.textContent="";
  svg.querySelectorAll(".dyn").forEach(x=>x.remove());
- arrows.forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
+ arrows.filter(a=>!a.shape).forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
 }
 function setBall(x,y){const n=v=>Number.isFinite(Number(v))?Number(v):50;ballPos={x:clamp(n(x),1,99),y:clamp(n(y),1,99)};ball.style.left=ballPos.x+"%";ball.style.top=ballPos.y+"%";ball.style.display="flex";}
 elDown(ball,e=>{
@@ -491,6 +495,7 @@ function showStep(movers,from,to,receiver){
   l.setAttribute("x2",(a.x+(b.x-a.x)*k)*10);l.setAttribute("y2",(a.y+(b.y-a.y)*k)*7);
   l.style.color=type==="run"?"#fff":"#ffd84d";svg.appendChild(l);
  };
+ movers=movers.filter(m=>!m.shape);
  movers.forEach(m=>line("run",{x:m.x0,y:m.y0},{x:m.x1,y:m.y1},1));
  if(to)line("pass",from,to,3);
  let cap=document.getElementById("caption");
@@ -773,7 +778,7 @@ function runStep(){
   msg("PLAY COMPLETE • tap PLAY to watch again");return;
  }
  run.from=boardState();
- const movers=phase.runs.filter(r=>players[r.i]).map(r=>{const p=players[r.i];return{p,x0:p.x,y0:p.y,x1:r.x2,y1:r.y2}});
+ const movers=phase.runs.filter(r=>players[r.i]).map(r=>{const p=players[r.i];return{p,x0:p.x,y0:p.y,x1:r.x2,y1:r.y2,shape:r.shape}});
  const endOf=p=>{const m=movers.find(q=>q.p===p);return m?{x:m.x1,y:m.y1}:spot(p)};
  const act=phase.act,from={...ballPos};
  let to=null,receiver=null;
@@ -817,6 +822,7 @@ function runStep(){
   }else if(carrier)setBall(carrier.p.x,carrier.p.y);
  },()=>{
   players.forEach(p=>p.el.classList.remove("running","receiving"));
+  if(capture)capture[playIndex]={board:boardState(),moved:new Set(movers.filter(m=>!m.shape).map(m=>players.indexOf(m.p))),act:act?{...act}:null};
   if(receiver)receiver.el.classList.add("receiving");
   if(run.team)[...movers.map(m=>m.p),receiver].forEach(p=>{const i=players.indexOf(p);if(i>=0)run.anchor[i]={x:p.x,y:p.y,bx:ballTo.x,by:ballTo.y}});
   const token=playToken;setTimeout(()=>{receiver?.el.classList.remove("receiving");if(token===playToken)next()},220/playbackSpeed);
@@ -837,9 +843,9 @@ function next(){if(!playing)return;playIndex++;runStep()}
 const playsKey="wealdstone_saved_plays_v1";
 function readPlays(){try{const l=JSON.parse(localStorage.getItem(playsKey)||"[]");return Array.isArray(l)?l.filter(p=>p&&p.name&&p.data):[]}catch(_){return null}}
 function writePlays(list){try{localStorage.setItem(playsKey,JSON.stringify(list));return true}catch(_){msg("COULD NOT SAVE • PHONE STORAGE FULL OR BLOCKED");return false}}
-function save(){
+function save(suggest){
  const list=readPlays();if(!list){msg("SAVED PLAYS COULD NOT BE READ • NOTHING CHANGED");return}
- const answer=prompt("Name this play","Play "+(list.length+1));if(answer===null)return;
+ const answer=prompt("Name this play",typeof suggest==="string"&&suggest?(suggest+" - my version").slice(0,40):"Play "+(list.length+1));if(answer===null)return;
  const name=answer.trim().slice(0,40);if(!name){msg("NOT SAVED • PLAY NEEDS A NAME");return}
  const at=list.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());
  if(at>=0&&!confirm('Replace the saved play "'+list[at].name+'"?'))return;
@@ -1080,7 +1086,71 @@ if(saved){
 boardBooted=true;
 msg("READY • 11 PLAYERS + BALL • PRO COACHING ENGINE • V26");
 window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;function replayFromStart(){if(!sequence.length){msg("LOAD OR RECORD A PLAY FIRST");return false}stopPlayback();clearSelection();if(run.sig===JSON.stringify(sequence)&&run.start)putBoard(run.start);playIndex=0;run.from=null;play();return true}
-window.WB={state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
+/* Fix a play: step through it, drag players where you want them, save it as your own. */
+let capture=null,edit=null;
+function editPlay(){
+ if(edit||capture)return;if(frozen){msg("UNLOCK THE BOARD FIRST");return}
+ if(!sequence.length){msg("LOAD OR RECORD A PLAY FIRST");return}
+ const speed=playbackSpeed,depth=history.length;capture=[];playbackSpeed=8;msg("GETTING THE PLAY READY…");
+ if(!replayFromStart()){capture=null;playbackSpeed=speed;return}
+ document.body.classList.add("editing");
+ const wait=setInterval(()=>{if(playing)return;clearInterval(wait);
+  playbackSpeed=speed;const frames=[{board:run.start,moved:new Set(),act:null},...capture];capture=null;
+  edit={frames,k:0,depth,title:loaded?loaded.title:""};setTool("select");showFrame();
+  document.getElementById("pitch").scrollIntoView({block:"start"});},60);
+}
+function showFrame(){
+ const {frames,k}=edit,f=frames[k],prev=frames[k-1];
+ putBoard(f.board);svg.querySelectorAll(".trail").forEach(x=>x.remove());
+ if(prev){
+  const movers=players.map((p,i)=>({p,x0:prev.board.players[i].x,y0:prev.board.players[i].y,x1:p.x,y1:p.y,shape:!f.moved.has(i)}));
+  const receiver=f.act?.type==="pass"&&Number.isInteger(f.act.receiver)?players[f.act.receiver]:null;
+  playIndex=k-1;showStep(movers,prev.board.ball,f.act?{...f.board.ball}:null,receiver);
+ }else{svg.classList.add("phased");const c=document.getElementById("caption");if(c)c.textContent="Start positions"}
+ document.getElementById("editText").textContent=(k?"Step "+k+" of "+(frames.length-1):"Start")+" • drag any player, then Next";
+ document.getElementById("editBack").disabled=!k;document.getElementById("editNext").disabled=k===frames.length-1;
+}
+/* A player you drag stays dragged in later steps, until a step where he makes his own run. */
+function keepFrame(){
+ const {frames,k}=edit,f=frames[k];
+ players.forEach((p,i)=>{
+  const was=f.board.players[i],dx=p.x-was.x,dy=p.y-was.y;if(Math.abs(dx)+Math.abs(dy)<.5)return;
+  for(let j=k;j<frames.length;j++){
+   if(j>k&&frames[j].moved.has(i))break;
+   const q=frames[j].board.players[i];q.x=clamp(q.x+dx,1,99);q.y=clamp(q.y+dy,1,99);
+   if(frames[j].act?.receiver===i)frames[j].board.ball={...q};
+  }
+  if(k)f.moved.add(i);
+ });
+}
+function editedSequence(frames){
+ const seq=[];
+ for(let k=1;k<frames.length;k++){
+  const a=frames[k-1].board,b=frames[k].board,f=frames[k];
+  b.players.forEach((q,i)=>{const o=a.players[i];if(Math.hypot(q.x-o.x,q.y-o.y)>.5)seq.push({type:"run",i,x1:o.x,y1:o.y,x2:q.x,y2:q.y,shape:!f.moved.has(i)})});
+  if(f.act?.type==="pass"){const to=Number.isInteger(f.act.receiver)?b.players[f.act.receiver]:{x:f.act.x2,y:f.act.y2};seq.push({...f.act,x1:a.ball.x,y1:a.ball.y,x2:to.x,y2:to.y})}
+  else if(f.act)seq.push({...f.act});
+ }
+ return seq;
+}
+function endEdit(keep){
+ if(!edit)return;const {frames,depth,title}=edit;if(keep)keepFrame();edit=null;
+ history.length=Math.min(history.length,depth);putBoard(frames[0].board);
+ if(keep){pushHistory();sequence=editedSequence(frames);arrows=sequence.map(a=>({...a}));loaded=null;planSig="";}
+ run.sig="";playIndex=0;draw();persist();document.body.classList.remove("editing");
+ if(keep)save(title);else msg("CHANGES DROPPED");
+}
+(function(){
+ const bar=document.createElement("div");bar.id="editBar";
+ bar.innerHTML='<p id="editText">Getting the play ready…</p><button type="button" id="editBack">‹ Back</button><button type="button" id="editNext">Next ›</button><button type="button" id="editSave">💾 Save</button><button type="button" id="editCancel">✕ Cancel</button>';
+ pitch.after(bar);
+ const go=d=>{if(!edit)return;keepFrame();edit.k=clamp(edit.k+d,0,edit.frames.length-1);showFrame()};
+ bar.querySelector("#editBack").onclick=()=>go(-1);bar.querySelector("#editNext").onclick=()=>go(1);
+ /* show the new run as soon as a dragged player is let go */
+ document.addEventListener("pointerup",e=>{if(edit&&e.target.closest?.(".player:not(.opp)"))setTimeout(()=>{if(edit){keepFrame();showFrame()}},0)},true);
+ bar.querySelector("#editSave").onclick=()=>endEdit(true);bar.querySelector("#editCancel").onclick=()=>endEdit(false);
+})();
+window.WB={edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).then(()=>("caches" in window)?caches.keys():[]).then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).catch(()=>{}));}

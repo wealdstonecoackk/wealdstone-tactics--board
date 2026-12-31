@@ -27,7 +27,7 @@ function boot(){
   '<div class="cm-row">'+b("newSession","🆕 New")+b("formationMenu","📐 Shape")+'</div>'+
   '<div class="cm-row">'+b("redo","↷ Redo")+b("clear","🧹 Clear lines")+b("reset","⌂ Reset XI")+b("oppClear","✕ Clear opp")+'</div>'+
   '<div class="cm-row">'+b("training","🏋️ Training")+b("smartMenu","⚡ Smart play")+b("ai","🧠 AI coach")+b("speed","⏩ Speed 1×")+'</div>'+
-  '<div class="cm-row">'+b("playerView","👤 Player view")+b("grid","▦ Grid")+b("freeze","🔒 Freeze")+b("show","📺 Full screen")+b("video","🎥 Share video")+'</div></div>'+
+  '<div class="cm-row">'+b("playerView","👤 Player view")+b("grid","▦ Grid")+b("freeze","🔒 Freeze")+b("show","📺 Full screen")+b("video","🎥 Share video")+b("fix","✏️ Fix this play")+'</div></div>'+
   '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
  /* Record the current play to a video file: the board is redrawn on a canvas frame by frame. */
@@ -116,6 +116,7 @@ function boot(){
   if(id==="ai"){const p=el("proAiPanel");p.hidden=!p.hidden;btn.classList.toggle("active",!p.hidden);if(!p.hidden){closeMore();window.WealdstoneAIDecision?.scan()}return}
   if(id==="smartMenu"){closeMore();el("proAiPanel").hidden=false}
   if(id==="library"){closeMore();el("proAiPanel").hidden=false}
+  if(id==="fix"){closeMore();window.WB.edit();return}
   if(id==="video"){closeMore();video();return}
   if(id==="show"){window.setTool("select");document.body.classList.add("showing");return}
   if(tools.includes(id)){window.setTool(id);return}
