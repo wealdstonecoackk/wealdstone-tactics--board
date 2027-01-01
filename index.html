@@ -846,6 +846,8 @@ function runStep(){
  const presser=opps.map(o=>({o,d:gap(o,target)})).sort((a,b)=>a.d-b.d)[0]?.o;
  const shift=run.team||run.exact?blockMoves(target):opps.map(o=>{const k=o===presser?.4:.1;return{o,x0:o.x,y0:o.y,x1:clamp(o.x+(target.x-o.x)*k,4,96),y1:clamp(o.y+(target.y-o.y)*(o===presser?.4:.04),4,96)}});
  const ease=t=>.5-Math.cos(Math.PI*t)/2;
+ const smooth=t=>t*t*t*(t*(t*6-15)+10);
+ const far=to?gap(from,to):0,lofted=far>34;
  const ballTo=to||(carrier?{x:carrier.x1,y:carrier.y1}:from);
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
  const shape=shapeMoves(movers,[receiver],ballTo,passer);
@@ -857,12 +859,13 @@ function runStep(){
  let origin=null;
  animate(total+lead,u=>{
   const now=Math.max(0,u*(total+lead)-lead),t=now/total;
-  movers.forEach(m=>{const k=ease(clamp(now/Math.max(total*.6,Math.min(total,runTime)),0,1));m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
+  movers.forEach(m=>{const own=m.p===receiver?total*.94:m===carrier?total*.85:Math.max(total*.65,Math.min(total,gap({x:m.x0,y:m.y0},{x:m.x1,y:m.y1})*28));const k=smooth(clamp(now/own,0,1));m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
   shape.forEach(m=>{const k=ease(t);m.p.x=m.x0+(m.x1-m.x0)*k;m.p.y=m.y0+(m.y1-m.y0)*k;renderPlayer(m.p)});
   shift.forEach(q=>{const k=ease(t);q.o.x=q.x0+(q.x1-q.x0)*k;q.o.y=q.y0+(q.y1-q.y0)*k;renderOpp(q.o)});
   if(to&&now>=release){
    if(!origin)origin=carrier?{x:carrier.p.x,y:carrier.p.y}:from;
-   const k=clamp((now-release)/passTime,0,1),e=1-Math.pow(1-k,1.6);
+   const k=clamp((now-release)/passTime,0,1),e=lofted?k:1-Math.pow(1-k,1.5);
+   ball.style.setProperty("--lift",lofted?1+.55*Math.sin(Math.PI*k):1);
    setBall(origin.x+(to.x-origin.x)*e,origin.y+(to.y-origin.y)*e);
   }else if(carrier)setBall(carrier.p.x,carrier.p.y);
  },()=>{

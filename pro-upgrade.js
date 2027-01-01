@@ -122,8 +122,35 @@ function boot(){
   #pitch .player.gk .num{color:#111;text-shadow:none}
   #playersLayer>.player .nm{top:53px;background:#07101ed9;border-bottom:2px solid #2f7bff;border-radius:4px;padding:1px 6px}
   #playersLayer>.player.gk .nm{border-bottom-color:#ffd21f}
-  #pitch #ball{width:30px;height:30px;border:0;font-size:0;background:${BALL} center/contain no-repeat;box-shadow:0 4px 7px #0008}`;
+  #pitch #ball{width:24px;height:24px;border:0;font-size:0;background:none;box-shadow:none}
+  #pitch #ball:before{content:"";position:absolute;inset:0;border-radius:50%;background:${BALL} center/contain no-repeat;transform:rotate(var(--spin,0deg)) scale(var(--lift,1));filter:drop-shadow(0 0 3px #000a)}
+  /* while things move, draw them exactly where they are (no CSS catch-up lag) */
+  body.playing #pitch .player,body.playing #pitch #ball,body.dragging #pitch .player,body.dragging #pitch #ball{transition:none!important}
+  #pitch .player.moving:after{animation:stride .3s ease-in-out infinite alternate;transform-origin:50% 90%}
+  @keyframes stride{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-3px) rotate(5deg)}}`;
  document.head.appendChild(skin);
+ /* Keep the ball at the feet of whoever has it, roll it as it travels and show who is running. */
+ const held=(ball,all)=>{let d=99;all.forEach(p=>d=Math.min(d,Math.hypot((p.x-ball.x)*.68,p.y-ball.y)));return Math.max(0,Math.min(1,(6-d)/4))};
+ const ballEl=document.getElementById("ball"),last=new Map();let spin=0;
+ const at=e=>({x:parseFloat(e.style.left),y:parseFloat(e.style.top)});
+ addEventListener("pointerdown",e=>{if(pitch.contains(e.target))document.body.classList.add("dragging")},true);
+ ["pointerup","pointercancel"].forEach(n=>addEventListener(n,()=>document.body.classList.remove("dragging"),true));
+ (function motion(now){
+  const playing=!!window.isPlaying?.(),els=[...pitch.querySelectorAll(".player")],all=els.map(at),b=at(ballEl);
+  document.body.classList.toggle("playing",playing);
+  els.forEach((e,i)=>{const was=last.get(e),q=all[i];let until=was?.until||0;
+   if(playing&&was&&Math.hypot(q.x-was.x,q.y-was.y)>.04)until=now+90;
+   e.classList.toggle("moving",playing&&now<until);last.set(e,{...q,until});
+   /* a keeper on his line keeps his name on the pitch */
+   const lift=Math.max(0,q.y-90)/100*pitch.clientHeight;e.style.translate=lift?"0 "+-lift+"px":""});
+  const was=last.get(ballEl);
+  if(was){const dx=(b.x-was.x)*pitch.clientWidth/100,dy=(b.y-was.y)*pitch.clientHeight/100,step=Math.hypot(dx,dy);
+   if(step<60){spin+=step*5*(dx<0?-1:1);ballEl.style.setProperty("--spin",spin+"deg")}}
+  last.set(ballEl,b);
+  const w=held(b,all);ballEl.style.translate=(w*11)+"px "+(w*15)+"px";
+  if(!playing)ballEl.style.setProperty("--lift",1);
+  requestAnimationFrame(motion);
+ })(0);
  function paint(c,W,H,TOP){
   const st=window.WB.state(),X=v=>v/100*W,Y=v=>TOP+v/100*H;
   c.fillStyle="#0d1117";c.fillRect(0,0,W,TOP+H);
@@ -155,7 +182,7 @@ function boot(){
    const name=window.WB.name(i);if(/^Player \d+$/.test(name))return;
    c.font="bold 16px system-ui,sans-serif";c.lineWidth=4;c.strokeStyle="#000a";c.strokeText(name,X(p.x),Y(p.y)+38);c.fillStyle="#fff";c.fillText(name,X(p.x),Y(p.y)+38);
   });
-  c.beginPath();c.arc(X(st.ball.x)+17,Y(st.ball.y)+15,11,0,7);c.fillStyle="#fff";c.fill();c.lineWidth=4;c.strokeStyle="#111";c.stroke();
+  const w=held(st.ball,st.players.concat(st.opps));c.beginPath();c.arc(X(st.ball.x)+17*w,Y(st.ball.y)+20*w,11*(parseFloat(ballEl.style.getPropertyValue("--lift"))||1),0,7);c.fillStyle="#fff";c.fill();c.lineWidth=4;c.strokeStyle="#111";c.stroke();
  }
  function offer(file){
   const m=el("modal");m.classList.remove("hidden");
