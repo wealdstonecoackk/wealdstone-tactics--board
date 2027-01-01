@@ -57,7 +57,7 @@ body.editing #editBar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;p
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
-<header class="top"><img src="icon.svg" alt="Grassroots Dugout"><div><h1>GRASSROOTS DUGOUT</h1><p>Tactics and match day • mobile ready</p></div></header>
+<header class="top"><img src="icon-192.png" alt="Grassroots Dugout"><div><h1>GRASSROOTS DUGOUT</h1><p>Tactics and match day • mobile ready</p></div></header>
 <main class="wrap">
 <div class="section-title">TACTICAL BOARD</div>
 <div class="tools">
@@ -360,7 +360,7 @@ function recordRun(p,x1,y1,x2,y2){
 function draw(){
  svg.classList.remove("phased");const cap=document.getElementById("caption");if(cap)cap.textContent="";const note=document.getElementById("stepNote");if(note)note.textContent="";
  svg.querySelectorAll(".dyn").forEach(x=>x.remove());
- arrows.filter(a=>!a.shape).forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
+ arrows.filter(a=>!a.shape&&a.type!=="ball").forEach(a=>{const l=document.createElementNS("http://www.w3.org/2000/svg","line");l.classList.add("dyn",a.type==="run"?"run":"pass","arrow");l.setAttribute("x1",a.x1*10);l.setAttribute("y1",a.y1*7);l.setAttribute("x2",a.x2*10);l.setAttribute("y2",a.y2*7);l.style.color=a.type==="run"?"#fff":"#ffd84d";svg.appendChild(l)})
 }
 function setBall(x,y){const n=v=>Number.isFinite(Number(v))?Number(v):50;ballPos={x:clamp(n(x),1,99),y:clamp(n(y),1,99)};ball.style.left=ballPos.x+"%";ball.style.top=ballPos.y+"%";ball.style.display="flex";}
 elDown(ball,e=>{
@@ -1044,10 +1044,39 @@ function loadPreset(id){
  document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===formation));
  document.getElementById("modal").classList.add("hidden");loaded={title:s.title,points:s.points||[],exact:!!s.exact,sig:JSON.stringify(sequence)};msg(s.title+" • LOADED");
 }
+/* What to set out, how to run it, what to shout, and how to change it. [kit, run, points, easier, harder] */
+const drillPlans={
+"warm-dynamic":["Cones 20m apart, two lines","Go out with the movement, jog back. Finish with three sprints building up.",["Light on your toes","Knees over toes","Build up, don't blast off"],"Shorter distance","Add a reaction call before each sprint"],
+"warm-ball":["1 ball per pair, 10m apart","Pass and move. Change the task every 2 minutes.",["Open body to receive","Look before it arrives","Move after you pass"],"Unlimited touches","One touch, then swap partners"],
+"passing-gates":["6 to 8 cone gates, 1 ball per pair","Score a point for each pass through a gate. No same gate twice in a row. 60 seconds a round.",["Head up to find a free gate","Firm, along the floor","Tell your mate where"],"Wider gates","Add 2 defenders"],
+"passing-third":["4 cones in a diamond, 2 balls","Pass in, set back, play to the third player. Follow your pass.",["Third player moves early","Set it into space","Speed of pass"],"Walk it through","Add a passive defender"],
+"passing-rondo":["10m square, bibs for the 2 in the middle","Keepers of the ball stay outside. Lose it and you swap in.",["Give two passing options","Half turn","Defenders hunt as a pair"],"6v2 or bigger square","Two touch, then one touch"],
+"shooting-finishing":["Goal, cones on edge of box, plenty of balls","Set, combine, shoot. Rotate roles every go.",["First touch out of feet","Look at the keeper","Hit the target first"],"No keeper","Finish within two touches"],
+"shooting-cross":["Goal, two wide channels, balls both sides","Alternate sides. Three runners attack near, middle and far.",["Time the run, don't stand","Cross away from keeper","Meet the ball"],"Cross from a still ball","Add two defenders"],
+"shooting-1v1":["Goal, cone 25m out, defender to the side","Server plays it in, attacker goes at goal. 10 second limit.",["Positive first touch","Protect the ball","Shoot early, low, across goal"],"Defender starts further away","Defender starts level"],
+"shooting-second-ball":["Goal, balls central","First player shoots, two follow in for anything loose.",["Assume it will be saved","Arrive, don't stand","Stay onside"],"Coach serves the rebound","Add defenders racing back"],
+"pre-stretch":["No kit needed","Work through each move over 10m.",["Controlled, not rushed","Both sides","Warm, never forced"],"Fewer reps","Add skips and bounds"],
+"post-stretch":["No kit needed","Gentle jog, then hold each stretch.",["Relax and breathe","No bouncing","Good time for a team chat"],"Shorter holds","Players lead it"],
+"recovery-mobility":["No kit needed","Slow circles and rotations, then walk.",["Comfortable range only","Stop if it hurts"],"Seated versions","Add a light walk after"],
+"possession-box":["20m square, 3 neutral bibs","4v4 inside, neutrals play for whoever has it. 8 passes = 1 point.",["Make the pitch big","Scan before receiving","Win it back in 5 seconds"],"Bigger square","Neutrals one touch"],
+"transition-wave":["Half pitch, goal, 2 mini goals","Win it, attack in 8 seconds. Next wave goes straight away.",["First pass forward","Run wide","Get back in shape"],"No time limit","Extra defender"],
+"counter-press":["30m x 20m, two teams","On losing it, 5 seconds to win it back for a point.",["Nearest one goes","Others squeeze up","If beaten, drop"],"Smaller area","Add target players"],
+"defensive-unit":["Four cones across the pitch","Coach moves the ball, back four slide together.",["Nearest presses, others cover","Stay connected","Talk"],"Walking pace","Add four attackers"],
+"pressing-triggers":["Half pitch, bibs","Build up starts with the other team. Press only on the trigger.",["Bad touch: go","Back pass: step up","Show them outside"],"Coach shouts the trigger","Players call it themselves"]
+};
+/* Whole training nights: [minutes, drill] */
+const fullSessions={
+"Passing and moving":[[10,"warm-dynamic"],[15,"passing-gates"],[15,"passing-rondo"],[15,"possession-box"],[5,"post-stretch"]],
+"Scoring goals":[[10,"warm-ball"],[15,"shooting-1v1"],[15,"shooting-cross"],[15,"shooting-second-ball"],[5,"post-stretch"]],
+"Winning it back":[[10,"warm-dynamic"],[15,"counter-press"],[15,"pressing-triggers"],[15,"transition-wave"],[5,"post-stretch"]],
+"Solid at the back":[[10,"warm-ball"],[15,"defensive-unit"],[20,"pressing-triggers"],[10,"possession-box"],[5,"post-stretch"]]
+};
+function sessionsHtml(){return'<h3>📋 Full 60 minute sessions</h3>'+Object.entries(fullSessions).map(([name,blocks])=>'<div class="preview-card"><strong>'+name.toUpperCase()+'</strong>'+blocks.map(([min,id])=>'<button data-training="'+id+'" style="display:block;width:100%;text-align:left;margin-top:6px">'+min+' min · '+trainingLibrary[id].title+'</button>').join("")+'</div>').join("")}
+function planHtml(id){const d=drillPlans[id];if(!d)return"";const [kit,run,points,easier,harder]=d;return'<div class="card"><p><strong>Set out:</strong> '+kit+'</p><p><strong>How to run it:</strong> '+run+'</p><strong>Shout this:</strong><ul>'+points.map(x=>'<li>'+x+'</li>').join("")+'</ul><p><strong>Easier:</strong> '+easier+'</p><p><strong>Harder:</strong> '+harder+'</p></div>'}
 function training(){
  const m=document.getElementById("modal");m.classList.remove("hidden");
  m.innerHTML='<h2>🏋️ Training Session Library</h2><p>Ready-to-load sessions and individual drills. Adjust duration, numbers and intensity to suit the group, age and pitch.</p>'+
- '<h3>🔥 Warm-Ups</h3>'+
+ sessionsHtml()+'<h3>🔥 Warm-Ups</h3>'+
  '<button data-training="warm-dynamic">Dynamic Movement</button> <button data-training="warm-ball">Ball Activation</button> <button data-training="pre-stretch">Mobility & Activation</button>'+
  '<h3>🎯 Passing Drills</h3>'+
  '<button data-training="passing-gates">Gates & Movement</button> <button data-training="passing-third">Third-Man Combination</button> <button data-training="passing-rondo">5v2 Rondo</button>'+
@@ -1073,7 +1102,7 @@ function drillPreview(id){
  let remaining=timerMinutes*60,timer=null,running=false;
  const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
  const renderTimer=()=>{const el=m.querySelector("#drillTimer");if(el)el.textContent=fmt(remaining)};
- m.innerHTML="<h2>▶️ Drill Mode</h2><h3>"+safeTitle+"</h3><div class=\"card\"><strong>⏱️ Suggested duration:</strong> "+duration+"</div><div class=\"card\"><strong>⏱️ Drill Timer</strong><div id=\"drillTimer\" style=\"font-size:2rem;font-weight:800;margin:8px 0\"></div><div class=\"row\"><button id=\"timerStart\">▶ Start</button> <button id=\"timerPause\">⏸ Pause</button> <button id=\"timerReset\">↺ Reset</button></div></div><div class=\"card\"><strong>🎯 Coaching information</strong><p>"+safeNotes.replace(/\\n/g,"<br>")+"</p></div><div class=\"row\"><button id=\"drillLoad\">▶ Load Drill</button> <button id=\"drillBack\">← Back to Training</button> <button id=\"drillClose\">Close</button></div>";
+ m.innerHTML="<h2>▶️ Drill Mode</h2><h3>"+safeTitle+"</h3><div class=\"card\"><strong>⏱️ Suggested duration:</strong> "+duration+"</div><div class=\"card\"><strong>⏱️ Drill Timer</strong><div id=\"drillTimer\" style=\"font-size:2rem;font-weight:800;margin:8px 0\"></div><div class=\"row\"><button id=\"timerStart\">▶ Start</button> <button id=\"timerPause\">⏸ Pause</button> <button id=\"timerReset\">↺ Reset</button></div></div><div class=\"card\"><strong>🎯 Coaching information</strong><p>"+safeNotes.replace(/\\n/g,"<br>")+"</p></div>"+planHtml(id)+"<div class=\"row\"><button id=\"drillLoad\">▶ Load Drill</button> <button id=\"drillBack\">← Back to Training</button> <button id=\"drillClose\">Close</button></div>";
  renderTimer();
  const stopTimer=()=>{if(timer){clearInterval(timer);timer=null}running=false};
  const startTimer=()=>{if(running||remaining<=0)return;running=true;timer=setInterval(()=>{remaining=Math.max(0,remaining-1);renderTimer();if(remaining===0){stopTimer();msg(s.title+" • TIME");}},1000)};
@@ -1211,7 +1240,7 @@ if(saved){
   }
 }
 boardBooted=true;
-msg("READY • 11 PLAYERS + BALL • PRO COACHING ENGINE • V26");
+msg("READY • 11 PLAYERS + BALL");
 window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;function replayFromStart(){if(!sequence.length){msg("LOAD OR RECORD A PLAY FIRST");return false}stopPlayback();clearSelection();if(run.sig===JSON.stringify(sequence)&&run.start)putBoard(run.start);playIndex=0;run.from=null;play();return true}
 /* Fix a play: step through it, drag players where you want them, save it as your own. */
 let capture=null,edit=null;
