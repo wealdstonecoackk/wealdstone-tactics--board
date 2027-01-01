@@ -106,7 +106,7 @@ function boot(){
   const st=window.WB.state(),X=v=>v/100*W,Y=v=>TOP+v/100*H;
   c.fillStyle="#0d1117";c.fillRect(0,0,W,TOP+H);
   c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
-  c.font="bold 30px system-ui,sans-serif";c.fillText(st.info?st.info.title:"WEALDSTONE FC",W/2,32,W-30);
+  c.font="bold 30px system-ui,sans-serif";c.fillText(st.info?st.info.title:"GRASSROOTS DUGOUT",W/2,32,W-30);
   c.font="bold 22px system-ui,sans-serif";c.fillStyle="#ffd84d";c.fillText(document.getElementById("caption")?.textContent||"",W/2,70,W-30);
   c.fillStyle="#fff";c.fillText(document.getElementById("stepNote")?.textContent||"",W/2,104,W-30);
   const k=marks(W,H);
@@ -160,7 +160,7 @@ function boot(){
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=()=>{busy=false;window.__videoRunning=false;const t=(rec.mimeType||type||"video/webm").split(";")[0];
    if(!chunks.length){window.WB.say("VIDEO CAME OUT EMPTY • TRY AGAIN");return}
-   offer(new File(chunks,"wealdstone-play."+(t.includes("mp4")?"mp4":"webm"),{type:t}));window.WB.say("VIDEO READY")};
+   offer(new File(chunks,"grassroots-dugout-play."+(t.includes("mp4")?"mp4":"webm"),{type:t}));window.WB.say("VIDEO READY")};
   rec.start();window.scrollTo(0,0);
   const timer=setInterval(()=>{paint(c,W,H,TOP);
    if(window.isPlaying())ended=0;else if(!ended)ended=Date.now();else if(Date.now()-ended>900){clearInterval(timer);rec.stop()}},33);

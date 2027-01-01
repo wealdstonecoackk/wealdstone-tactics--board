@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#101317">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>Wealdstone FC Coach Board</title>
+<title>Grassroots Dugout</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;background:#0d1014;color:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
 body{padding-bottom:18px;-webkit-user-select:none}.top{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px 5px}.top img{width:46px;height:46px}.top h1{font-size:18px;margin:0}.top p{margin:1px 0 0;color:#9da7b3;font-size:11px}
@@ -57,7 +57,7 @@ body.editing #editBar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;p
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body>
-<header class="top"><img src="https://assets.footylogos.com/logos/wealdstone-logo-footylogos.svg" alt="Wealdstone FC" onerror="this.onerror=null;this.src='icon.svg'"><div><h1>WEALDSTONE FC COACH BOARD</h1><p>Professional tactical planning • mobile ready</p></div></header>
+<header class="top"><img src="icon.svg" alt="Grassroots Dugout"><div><h1>GRASSROOTS DUGOUT</h1><p>Tactics and match day • mobile ready</p></div></header>
 <main class="wrap">
 <div class="section-title">TACTICAL BOARD</div>
 <div class="tools">
@@ -83,7 +83,7 @@ body.editing #editBar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;p
 <svg id="svg" viewBox="0 0 1000 700" preserveAspectRatio="none"><defs><marker id="head" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L9 4L0 8Z" fill="currentColor"/></marker></defs></svg>
 <div class="line half"></div><div class="line centre"></div><div class="line box a"></div><div class="line box b"></div><div class="line goal a"></div><div class="line goal b"></div>
 <div id="ball" class="ball" style="left:50%;top:50%">⚽</div>
-</section><div class="press-key"><span class="blue">🔵 WEALDSTONE</span><span class="red">🔴 OPPOSITION PRESS</span><span>⚽ BALL</span></div>
+</section><div class="press-key"><span class="blue">🔵 OUR TEAM</span><span class="red">🔴 OPPOSITION PRESS</span><span>⚽ BALL</span></div>
 <div class="actions bottom"><button id="grid">▦ Grid</button><button id="reset">⌂ Reset XI</button><button id="oppClear">✕ Clear Opp</button><button id="freeze">🔒 Freeze</button><button id="rebuild">🔧 Rebuild Board</button></div>
 <div class="panel"><textarea id="notes" placeholder="Coach notes — objectives, triggers, details..."></textarea></div>
 </main>
@@ -1320,10 +1320,10 @@ function matchDay(){
 function sendBackup(){
  const list=readPlays();if(!list){msg("SAVED PLAYS COULD NOT BE READ");return}
  const text=JSON.stringify({app:"wealdstone-coach",version:1,plays:list,matchDay:readMatch()});
- const file=new File([text],"wealdstone-plays.json",{type:"application/json"});
+ const file=new File([text],"grassroots-dugout-plays.json",{type:"application/json"});
  const download=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg("BACKUP SAVED TO YOUR DOWNLOADS • "+list.length+" PLAYS")};
  /* some phones will not share .json, so share it as a text file */
- const shareable=new File([text],"wealdstone-plays.txt",{type:"text/plain"});
+ const shareable=new File([text],"grassroots-dugout-plays.txt",{type:"text/plain"});
  if(navigator.canShare?.({files:[shareable]}))navigator.share({files:[shareable]}).catch(e=>{if(e.name!=="AbortError")download()});else download();
 }
 /* Adds what is in the file; never overwrites or deletes what is already on the phone. */

@@ -1,12 +1,12 @@
 {
-  "name": "Wealdstone FC Coach OS",
-  "short_name": "Wealdstone Coach",
+  "name": "Grassroots Dugout",
+  "short_name": "Dugout",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#111111",
   "theme_color": "#111111",
-  "description": "Professional Wealdstone FC coaching, tactics, playbook, sessions, squad and matchday board.",
+  "description": "Grassroots football coaching, tactics, playbook, sessions, squad and matchday board.",
   "icons": [
     {
       "src": "icon-192.png",
