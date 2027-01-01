@@ -129,6 +129,74 @@ function boot(){
   #pitch .player.moving:after{animation:stride .3s ease-in-out infinite alternate;transform-origin:50% 90%}
   @keyframes stride{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-3px) rotate(5deg)}}`;
  document.head.appendChild(skin);
+ /* Drill set-ups drawn on a 100 x 130 training area.
+    p: players "team x y" (b blue, r red, y neutral or keeper, c coach)   c: cones   g: goals "x y width dir"
+    z: zones "x y w h"   o: spare balls   pass / run: arrows   ball: route the ball loops round   move: [player, route] */
+ const DRILLS={
+ "warm-dynamic":{size:"Two lines of cones, 20m apart",p:"b20 108,b35 108,b50 108,b65 108,b80 108,c8 66",c:"20 116,35 116,50 116,65 116,80 116,20 22,35 22,50 22,65 22,80 22",run:"20 104 20 30,50 104 50 30,80 104 80 30",move:[[0,"20 108 20 30"],[1,"35 108 35 30"],[2,"50 108 50 30"],[3,"65 108 65 30"],[4,"80 108 80 30"]]},
+ "warm-ball":{size:"Pairs 10m apart",p:"b20 40,b20 92,b40 40,b40 92,b60 40,b60 92,b80 40,b80 92",c:"13 34,13 98,33 34,33 98,53 34,53 98,73 34,73 98",pass:"24 86 24 46,64 46 64 86",ball:"23 46 23 86",more:["43 86 43 46","63 46 63 86","83 86 83 46"]},
+ "passing-gates":{size:"30m square, 6 gates",z:"8 20 84 96",p:"b22 100,b34 78,b70 104,b80 82,b18 40,b42 30,b76 46,b62 26",c:"24 88 o,34 92 o,60 88 o,68 84 o,20 58 o,20 68 o,46 58 o,56 58 o,80 60 o,80 70 o,52 38 o,60 34 o",pass:"23 98 33 80,69 102 79 84,19 40 40 31",ball:"24 98 34 80",more:["70 103 80 83","19 39 41 30","62 27 76 45"]},
+ "passing-third":{size:"Diamond, 12m across",p:"b50 110,b22 70,b78 70,b50 28,b58 114",c:"50 118,14 70,86 70,50 20",o:"43 113",pass:"48 104 26 74,27 68 45 103,53 105 52 34",run:"25 64 44 34",ball:"50 105 23 74 48 104 50 33 50 105"},
+ "passing-rondo":{size:"10m square",z:"18 36 64 64",p:"b50 34,b84 54,b72 102,b28 102,b16 54,r44 62,r58 76",c:"18 36,82 36,18 100,82 100",pass:"52 40 78 55,24 55 46 39",ball:"50 40 78 56 68 96 30 96 22 56 50 40",move:[[5,"44 62 64 58 54 84 34 80 44 62"],[6,"58 76 62 68 66 86 46 86 58 76"]]},
+ "shooting-finishing":{size:"Penalty area and edge",g:"50 14 34 1",p:"y50 20,b50 92,b50 70,b30 112,b70 112",c:"50 104,32 76,68 76",o:"60 114,64 110,68 116",pass:"50 88 50 75,49 73 35 66",run:"31 108 38 70",ball:"50 88 50 73 38 66 46 17",move:[[3,"30 112 38 68 30 112"]]},
+ "shooting-cross":{size:"Half pitch, two wide channels",g:"50 14 34 1",z:"4 14 16 96,80 14 16 96",p:"y50 20,b12 62,b88 62,b36 84,b50 88,b66 84",c:"12 96,88 96",o:"10 100,16 102,84 100,90 102",pass:"15 58 46 34",run:"37 80 42 32,50 84 52 40,66 80 60 32",ball:"13 62 12 40 44 30 50 17",move:[[3,"36 84 42 30"],[4,"50 88 52 42"],[5,"66 84 60 30"]]},
+ "shooting-1v1":{size:"25m channel to goal",g:"50 14 30 1",z:"24 14 52 100",p:"y50 20,b50 92,r68 66,b50 120",c:"50 100,68 74",o:"58 118,62 122",pass:"50 116 50 98",run:"50 88 42 40",ball:"50 118 50 92 40 60 42 42 52 17",move:[[1,"50 92 40 60 42 42"],[2,"68 66 48 52 46 42"]]},
+ "shooting-second-ball":{size:"Edge of the box",g:"50 14 34 1",p:"y50 20,b50 82,b28 92,b72 92",c:"50 96,26 102,74 102",o:"44 100,50 106,56 100",pass:"50 78 47 28",run:"29 88 40 34,71 88 62 34",ball:"50 82 48 24 66 36 52 16",move:[[2,"28 92 40 34"],[3,"72 92 64 38"]]},
+ "pre-stretch":{size:"10m channel",p:"b26 96,b42 96,b58 96,b74 96,c50 114",c:"26 106,42 106,58 106,74 106,26 34,42 34,58 34,74 34",run:"26 90 26 42,74 90 74 42",move:[[0,"26 96 26 44 26 96"],[1,"42 96 42 44 42 96"],[2,"58 96 58 44 58 96"],[3,"74 96 74 44 74 96"]]},
+ "post-stretch":{size:"Circle, coach in the middle",p:"c50 68,b50 30,b77 43,b85 70,b73 97,b50 108,b27 97,b15 70,b23 43"},
+ "recovery-mobility":{size:"Square, easy walking",z:"16 30 68 76",p:"b30 44,b70 44,b30 92,b70 92,c50 68",c:"16 30,84 30,16 106,84 106",run:"38 40 62 40,76 52 76 84,62 96 38 96,24 84 24 52"},
+ "possession-box":{size:"20m square, 4v4 + 3",z:"14 22 72 92",p:"b30 44,b70 44,b30 92,b70 92,r44 56,r60 58,r40 82,r62 80,y50 24,y50 112,y50 68",c:"14 22,86 22,14 114,86 114",ball:"30 48 50 30 70 48 54 68 70 90 50 108 30 90 46 68 30 48",pass:"32 42 46 28,56 28 68 40"},
+ "transition-wave":{size:"Half pitch, goal and 2 mini goals",g:"50 10 30 1,22 120 14 -1,78 120 14 -1",p:"y50 16,r38 44,r62 44,b50 94,b16 82,b84 82,b34 118,b50 122,b66 118",o:"42 124,58 124",pass:"46 90 22 76",run:"16 76 24 40,84 76 70 34,50 88 50 58",ball:"50 94 16 78 20 44 50 30 50 12",move:[[4,"16 82 20 42"],[5,"84 82 68 34"],[3,"50 94 50 54"]]},
+ "counter-press":{size:"30m x 20m, two teams",z:"10 22 80 92",p:"b30 44,b54 60,b70 42,b36 88,r46 72,r70 78,r28 66,r62 100",c:"10 22,90 22,10 114,90 114",pass:"54 66 48 74",run:"32 50 42 66,56 66 50 70,40 84 45 78",ball:"56 62 47 73",move:[[0,"30 44 40 66"],[1,"54 60 50 68"],[3,"36 88 44 78"]]},
+ "defensive-unit":{size:"Back four and 4 cones",g:"50 124 30 -1",p:"y50 118,b20 88,b40 92,b60 92,b80 88,c50 28",c:"14 54 o,38 48 o,62 48 o,86 54 o",pass:"50 34 18 52,50 34 82 52",ball:"18 54 40 50 62 50 84 54 62 50 40 50 18 54",move:[[1,"18 70 30 86 22 92 30 86 18 70"],[2,"36 84 42 80 40 94 42 80 36 84"],[3,"54 92 60 94 64 80 60 94 54 92"],[4,"72 94 78 90 82 70 78 90 72 94"]]},
+ "pressing-triggers":{size:"Half pitch, bibs on the pressers",g:"50 10 30 1",p:"y50 16,r24 40,r50 36,r76 40,r50 58,b30 70,b50 82,b70 70,b50 106",pass:"30 38 45 36,50 40 50 54",run:"48 76 50 66,32 66 28 50,68 66 72 50",ball:"50 38 24 42 50 38 50 58",move:[[6,"50 82 50 66 50 82"],[5,"30 70 28 48 30 70"],[7,"70 70 58 56 70 70"]]}
+ };
+ const nums=t=>t.split(/[ ,]+/).map(Number),list=t=>t?t.split(","):[];
+ const route=t=>{const n=nums(t);let d="M"+n[0]+" "+n[1];for(let i=2;i<n.length;i+=2)d+="L"+n[i]+" "+n[i+1];return d};
+ const loop=(d,secs)=>'<animateMotion dur="'+secs+'s" repeatCount="indefinite" path="'+d+'"/>';
+ /* routes that don't end where they began go out and come back */
+ const there=t=>{const n=nums(t),m=n.length;if(n[0]===n[m-2]&&n[1]===n[m-1])return route(t);const back=[];for(let i=m-4;i>=0;i-=2)back.push(n[i],n[i+1]);return route(n.concat(back).join(" "))};
+ const dot=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="2.6" fill="#fff" stroke="#111" stroke-width=".6"/><circle cx="'+x+'" cy="'+y+'" r="1" fill="#111"/>';
+ function drillSvg(id){
+  const d=DRILLS[id];if(!d)return"";
+  const kits={b:KIT.us,r:KIT.them,y:KIT.gk,c:["#333a46","#1b1f27","#fff","#111"]};
+  let s='<rect width="100" height="130" rx="4" fill="#1d7a3a"/>';
+  for(let i=0;i<10;i+=2)s+='<rect y="'+i*13+'" width="100" height="13" fill="#fff" opacity=".06"/>';
+  list(d.z).forEach(z=>{const [x,y,w,h]=nums(z);s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#fff" fill-opacity=".05" stroke="#fff" stroke-width=".7" stroke-dasharray="2.5 2"/>'});
+  list(d.g).forEach(g=>{const [x,y,w,dir]=nums(g),top=dir>0?y-7:y;let net="";for(let i=1;i<6;i++)net+="M"+(x-w/2+i*w/6)+" "+top+"v7";
+   s+='<path d="'+net+"M"+(x-w/2)+" "+(top+3.5)+"h"+w+'" stroke="#fff" stroke-opacity=".45" stroke-width=".4"/><path d="M'+(x-w/2)+" "+y+"v"+(-7*dir)+"h"+w+"v"+(7*dir)+'" fill="none" stroke="#fff" stroke-width="1.4"/>'});
+  const arrow=(t,colour,dash)=>list(t).forEach(a=>{const [x1,y1,x2,y2]=nums(a),g=Math.atan2(y2-y1,x2-x1),head=q=>(x2-4*Math.cos(g+q))+" "+(y2-4*Math.sin(g+q));
+   s+='<path d="M'+x1+" "+y1+"L"+x2+" "+y2+'" stroke="'+colour+'" stroke-width="1" '+(dash?'stroke-dasharray="3 2" ':"")+'/><path d="M'+x2+" "+y2+"L"+head(.45)+"L"+head(-.45)+'Z" fill="'+colour+'"/>'});
+  arrow(d.run,"#fff",true);arrow(d.pass,"#ffd84d");
+  list(d.c).forEach(c=>{const [x,y]=c.split(" ").map(Number),col=c.endsWith("o")?"#ffd21f":"#ff7a1a";
+   s+='<ellipse cx="'+x+'" cy="'+(y+2)+'" rx="3.4" ry="1.3" fill="'+col+'"/><path d="M'+(x-2.2)+" "+(y+2)+"L"+x+" "+(y-2.8)+"L"+(x+2.2)+" "+(y+2)+'Z" fill="'+col+'" stroke="#7a3000" stroke-width=".3"/>'});
+  const movers=new Map(d.move||[]);
+  list(d.p).forEach((t,i)=>{const team=t[0],[x,y]=nums(t.slice(1)),path=movers.get(i);
+   let body="";figure(kits[team],i%4).forEach(([q,f])=>body+='<path d="'+q+'" fill="'+f+'" stroke="#06101f" stroke-opacity=".7" stroke-width=".8"/>');
+   const man='<ellipse cy="5.6" rx="4.6" ry="1.4" fill="#000" opacity=".3"/><g transform="translate(-5.6 -9.6) scale(.28)">'+body+'</g>'+(team==="c"?'<text y="-10.5" font-size="4" font-weight="bold" text-anchor="middle" fill="#fff">COACH</text>':"");
+   s+=path?"<g>"+loop(there(path),5)+man+"</g>":'<g transform="translate('+x+" "+y+')">'+man+"</g>"});
+  list(d.o).forEach(o=>{const [x,y]=nums(o);s+=dot(x,y)});
+  [d.ball].concat(d.more||[]).filter(Boolean).forEach(b=>s+="<g>"+loop(there(b),nums(b).length>4?5:2.6)+dot(0,0)+"</g>");
+  return'<svg viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%">'+s+"</svg>";
+ }
+ function kitList(id){
+  const d=DRILLS[id],count=t=>list(d.p).filter(p=>p[0]===t).length,balls=list(d.o).length+(d.ball?1:0)+(d.more||[]).length;
+  return[[list(d.c).length,"cones"],[balls,balls===1?"ball":"balls"],[count("b"),"blue"],[count("r"),"red"],[count("y"),"yellow"]].filter(x=>x[0]).map(x=>x[0]+" "+x[1]).join(" · ");
+ }
+ window.drillPicture=id=>DRILLS[id]?'<div class="drill-pic">'+drillSvg(id)+'</div><p class="drill-key"><b>'+DRILLS[id].size+'</b><br>'+kitList(id)+'<br><span style="color:#ffd84d">━ pass</span> &nbsp; ┅ run</p>':"";
+ /* lay the drill over the board; the team's own board underneath is left alone */
+ window.drillOnPitch=(id,title)=>{
+  if(!DRILLS[id])return;
+  let v=document.getElementById("drillView");
+  if(!v){v=document.createElement("div");v.id="drillView";document.body.appendChild(v)}
+  v.innerHTML='<h2></h2><div>'+drillSvg(id)+'</div><p class="drill-key">'+DRILLS[id].size+" · "+kitList(id)+'</p><button type="button">✕ Back to the board</button>';
+  v.querySelector("h2").textContent=title;v.querySelector("button").onclick=()=>v.remove();
+ };
+ const drillCss=document.createElement("style");drillCss.textContent=`
+  .drill-pic{max-width:420px;margin:8px auto;aspect-ratio:10/13}.drill-key{font-size:14px;text-align:center;line-height:1.6;margin:6px 0}
+  #drillView{position:fixed;inset:0;z-index:120;background:#0d1117;color:#fff;display:flex;flex-direction:column;padding:10px;gap:6px;box-sizing:border-box}
+  #drillView h2{margin:0;font-size:19px;text-align:center}#drillView>div{flex:1;min-height:0}#drillView button{min-height:54px;font-size:16px;font-weight:900}`;
+ document.head.appendChild(drillCss);
  /* Keep the ball at the feet of whoever has it, roll it as it travels and show who is running. */
  const held=(ball,all)=>{let d=99;all.forEach(p=>d=Math.min(d,Math.hypot((p.x-ball.x)*.68,p.y-ball.y)));return Math.max(0,Math.min(1,(6-d)/4))};
  const ballEl=document.getElementById("ball"),last=new Map();let spin=0;
