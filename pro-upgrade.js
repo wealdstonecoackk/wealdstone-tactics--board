@@ -46,10 +46,11 @@ function boot(){
   '<div class="cm-nav">'+big("library","📚","Plays","n1")+big("matchDay","📋","Match day","n2")+big("show","📺","Show","n3")+big("more","☰","Menu","n4")+'</div></div>'+
   '<div id="cmShade" hidden></div>'+
   '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2>Menu</h2><button type="button" id="cmClose">✕ Close</button></div>'+
-  group("Your plays",[tile("myPlays","📂","My plays","Ones you saved"),tile("save","💾","Save","Keep this play"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
+  group("Set up",[tile("teamSheet","👥","Team names","Set your XI"),tile("formationMenu","📐","Formation","Change our shape"),tile("pressMenu","🔴","Their press","Add their shape"),tile("opp","➕","Add opponent","Tap the pitch"),tile("ball","⚽","Move ball","Tap the pitch"),tile("freeze","🔒","Lock board","Stop accidental moves")])+
+  group("Fix the board",[tile("redo","↷","Redo","Bring it back"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")])+
+  group("Your plays",[tile("save","💾","Save","Keep this play"),tile("myPlays","📂","My plays","Ones you saved"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
   group("While it plays",[tile("stepping","⏯","Step by step","Stop after each pass"),tile("speed","⏩","Speed 1×","Tap to change")])+
-  group("Coaching help",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me"),tile("training","🏋️","Training","Drills and warm ups"),tile("teamSheet","👥","Team names","Set your XI")])+
-  group("Set up the board",[tile("formationMenu","📐","Formation","Change our shape"),tile("pressMenu","🔴","Their press","Add their shape"),tile("opp","➕","Add opponent","Tap the pitch"),tile("ball","⚽","Move ball","Tap the pitch"),tile("redo","↷","Redo","Bring it back"),tile("freeze","🔒","Lock board","Stop accidental moves"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")])+
+  group("Coaching help",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me"),tile("training","🏋️","Training","Drills and warm ups")])+
   '</div>'+
  '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);

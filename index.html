@@ -1083,14 +1083,14 @@ function training(){
  '<button data-training="warm-dynamic">Dynamic Movement</button> <button data-training="warm-ball">Ball Activation</button> <button data-training="pre-stretch">Mobility & Activation</button>'+
  '<h3>🎯 Passing Drills</h3>'+
  '<button data-training="passing-gates">Gates & Movement</button> <button data-training="passing-third">Third-Man Combination</button> <button data-training="passing-rondo">5v2 Rondo</button>'+
- '<h3>🥅 Shooting & Finishing</h3>'+
- '<button data-training="shooting-finishing">Combination Finish</button> <button data-training="shooting-cross">Cross & Finish</button> <button data-training="shooting-1v1">1v1 Finishing</button> <button data-training="shooting-second-ball">Second Ball</button>'+
- '<h3>🧘 Stretching & Recovery</h3>'+
- '<button data-training="pre-stretch">Before Game Mobility</button> <button data-training="post-stretch">After Game Stretch</button> <button data-training="recovery-mobility">Recovery Mobility</button>'+
  '<h3>🔄 Possession & Transition</h3>'+
  '<button data-training="possession-box">Possession • 4v4+3</button> <button data-training="transition-wave">Transition • Wave Attack</button> <button data-training="counter-press">Transition • Counter-Press</button>'+
  '<h3>🛡️ Defending</h3>'+
  '<button data-training="defensive-unit">Defending • Unit Movement</button> <button data-training="pressing-triggers">Defending • Pressing Triggers</button>'+
+ '<h3>🥅 Shooting & Finishing</h3>'+
+ '<button data-training="shooting-finishing">Combination Finish</button> <button data-training="shooting-cross">Cross & Finish</button> <button data-training="shooting-1v1">1v1 Finishing</button> <button data-training="shooting-second-ball">Second Ball</button>'+
+ '<h3>🧘 Cool-down & Recovery</h3>'+
+ '<button data-training="post-stretch">After Game Stretch</button> <button data-training="recovery-mobility">Recovery Mobility</button>'+
  '<hr><button id="tClose">Close</button>';
  m.querySelectorAll("[data-training]").forEach(b=>b.onclick=()=>drillPreview(b.dataset.training));
  m.querySelector("#tClose").onclick=()=>m.classList.add("hidden");
