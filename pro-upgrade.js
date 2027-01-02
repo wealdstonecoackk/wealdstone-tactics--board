@@ -10,7 +10,7 @@ function boot(){
   .pro-shell{display:contents}
   .cm-bar{display:grid;gap:6px;position:sticky;bottom:0;z-index:40;background:#0d1117;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .cm-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.cm-tools button{min-width:0;min-height:50px;padding:3px 0;font-size:12px;font-weight:800}.cm-tools button b{display:block;font-size:18px}
-  .cm-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cm-nav button{min-width:0;min-height:58px;padding:4px 0;border:0;border-radius:12px;color:#fff}.cm-nav b{display:block;font-size:20px}.cm-nav em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
+  .cm-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.cm-nav button{min-width:0;min-height:58px;padding:4px 0;border:0;border-radius:12px;color:#fff}.cm-nav b{display:block;font-size:20px}.cm-nav em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
   .cm-nav .n1{background:#1858b5}.cm-nav .n2{background:#a4161a}.cm-nav .n3{background:#12753a}.cm-nav .n4{background:#3a4553}
   .cm-tools button.active{border-color:#ffd84d;background:#3a3410;box-shadow:inset 0 0 0 1px #ffd84d}
   #cmShade{position:fixed;inset:0;background:#000a;z-index:89}
@@ -40,18 +40,31 @@ function boot(){
  const shell=document.createElement("section");shell.className="pro-shell";
  const tile=(id,icon,label,hint)=>'<button data-do="'+id+'"><i>'+ico(id)+'</i><span><strong>'+label+'</strong><small>'+hint+'</small></span></button>';
  const group=(title,tiles)=>'<h3>'+title+'</h3><div class="cm-tiles">'+tiles.join("")+'</div>';
- const big=(id,icon,label,cls)=>b(id,"<b>"+ico(id)+"</b><em>"+label+"</em>",cls);
+ const page=(id,html)=>'<div class="cm-page" data-page="'+id+'">'+html+'</div>';
+ const main=(id,label,hint)=>'<div class="cm-tiles cm-main">'+tile(id,"",label,hint)+'</div>';
  shell.innerHTML='<div class="cm-bar">'+
   '<div class="cm-tools">'+b("select","<b>"+ico("select")+"</b>Move")+b("pass","<b>"+ico("pass")+"</b>Pass")+b("run","<b>"+ico("run")+"</b>Run")+b("record","<b>"+ico("record")+"</b>Record")+b("play","<b>"+ico("play")+"</b>Play")+b("undo","<b>"+ico("undo")+"</b>Undo")+'</div>'+
-  '<div class="cm-nav">'+big("library","📚","Plays","n1")+big("matchDay","📋","Match day","n2")+big("show","📺","Show","n3")+big("more","☰","Menu","n4")+'</div></div>'+
+  '<div class="cm-nav">'+[["plays","library","Plays","n1"],["match","matchDay","Match","n2"],["train","training","Training","n3"],["team","teamSheet","Team","n4"],["board","more","Board","n4"]].map(([tab,icon,text,cls])=>'<button data-tab="'+tab+'" class="'+cls+'"><b>'+ico(icon)+'</b><em>'+text+'</em></button>').join("")+'</div></div>'+
   '<div id="cmShade" hidden></div>'+
-  '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2>Menu</h2><button type="button" id="cmClose">✕ Close</button></div>'+
-  group("Your team",[tile("matchCentre","⏱","Match centre","Clock, subs, score"),tile("season","📊","Season","Results and minutes"),tile("ageGroup","🎂","Age group","Rules for your team"),tile("sessionPlan","🗓","Session plan","Tonight's training")])+
-  group("Set up",[tile("teamSheet","👥","Team names","Set your XI"),tile("formationMenu","📐","Formation","Change our shape"),tile("pressMenu","🔴","Their press","Add their shape"),tile("opp","➕","Add opponent","Tap the pitch"),tile("ball","⚽","Move ball","Tap the pitch"),tile("freeze","🔒","Lock board","Stop accidental moves")])+
-  group("Fix the board",[tile("redo","↷","Redo","Bring it back"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")])+
-  group("Your plays",[tile("save","💾","Save","Keep this play"),tile("myPlays","📂","My plays","Ones you saved"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
-  group("While it plays",[tile("stepping","⏯","Step by step","Stop after each pass"),tile("speed","⏩","Speed 1×","Tap to change")])+
-  group("Coaching help",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me"),tile("training","🏋️","Training","Drills and warm ups")])+
+  '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2 id="cmTitle">Plays</h2><button type="button" id="cmClose">✕ Close</button></div>'+
+  page("plays",
+   main("library","Play library","Ready-made plays for your team size")+
+   group("Your own",[tile("myPlays","📂","My plays","Ones you saved"),tile("save","💾","Save","Keep this play"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
+   group("While it plays",[tile("stepping","⏯","Step by step","Stop after each pass"),tile("speed","⏩","Speed 1×","Tap to change")])+
+   group("Ideas",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me")]))+
+  page("match",
+   main("matchCentre","Match centre","Clock, subs, score")+
+   group("Before and after",[tile("matchDay","📋","Game plan","Tactics and team talk"),tile("season","📊","Season","Results and minutes")])+
+   group("Show the team",[tile("show","📺","Full screen","Big pitch, just play")]))+
+  page("train",
+   main("sessionPlan","Session plan","Tonight's training, timed")+
+   group("Pick your own",[tile("training","🏋️","Drills","Warm ups to cool down")]))+
+  page("team",
+   group("Your team",[tile("ageGroup","🎂","Age group","Format and rules"),tile("teamSheet","👥","Team names","Names and numbers")])+
+   group("Shape",[tile("formationMenu","📐","Formation","Players and shape")]))+
+  page("board",
+   group("Add to the pitch",[tile("opp","➕","Add opponent","Tap the pitch"),tile("pressMenu","🔴","Their press","Add their shape"),tile("ball","⚽","Move ball","Tap the pitch"),tile("freeze","🔒","Lock board","Stop accidental moves")])+
+   group("Fix it",[tile("redo","↷","Redo","Bring it back"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")]))+
   '</div>'+
  '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
@@ -98,6 +111,16 @@ function boot(){
  }
  new ResizeObserver(drawPitch).observe(pitch);new MutationObserver(drawPitch).observe(pitch,{attributeFilter:["data-size"]});drawPitch();
  const skin=document.createElement("style");skin.textContent=`
+  .cm-nav em{font-size:12px!important}
+  #cmMore{align-content:start;gap:0;padding:0 14px calc(20px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+  #cmMore[hidden],.cm-page[hidden]{display:none}
+  .cm-top{border-bottom:1px solid #2c3644;margin-bottom:10px}
+  #cmMore h3{margin:18px 2px 8px;font-size:12px;letter-spacing:1.2px;color:#9fb0c6}
+  .cm-main button{grid-column:1/-1;min-height:84px;background:#1858b5;border-color:#6ea8ff;padding:12px 16px;gap:14px}
+  .cm-main i{font-size:32px}#cmMore .cm-main i{color:#fff}.cm-main strong{font-size:19px!important}#cmMore .cm-main small{color:#dbe8ff;font-size:13px}
+  #modal{border-radius:18px;padding:14px 14px 24px}
+  #modal [data-training]{display:block;width:100%;margin:0 0 6px;text-align:left;padding:10px 14px}
+  #modal h2{margin-top:6px}
   .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.12em}
   .cm-tiles i{color:#7fb2ff;display:flex}
   header.top{padding-top:4px;padding-bottom:4px;min-height:0}header.top img{width:38px;height:38px}header.top h1{font-size:18px;letter-spacing:.5px}header.top p{display:none}
@@ -298,6 +321,11 @@ function boot(){
  const el=id=>document.getElementById(id),speeds=[1,1.5,2,0.5];let speed=0,playerView=false;
  const setMore=open=>{el("cmMore").hidden=el("cmShade").hidden=!open;if(open)el("cmMore").scrollTop=0};
  const closeMore=()=>setMore(false);
+ const openTab=tab=>{
+  shell.querySelectorAll(".cm-page").forEach(p=>p.hidden=p.dataset.page!==tab);
+  el("cmTitle").textContent={plays:"Plays",match:"Match",train:"Training",team:"Team",board:"Board"}[tab];
+  setMore(true);
+ };
  el("cmClose")?.addEventListener("click",closeMore);
  const tools=["select","pass","run","ball","opp"];
  const sync=()=>{const rec=window.isRecording();shell.querySelectorAll("[data-do]").forEach(x=>{const d=x.dataset.do;if(tools.includes(d))x.classList.toggle("active",document.querySelector('[data-tool="'+d+'"]').classList.contains("active"))});
@@ -309,9 +337,9 @@ function boot(){
   const s=document.getElementById("showPlay");if(s)s.textContent=on?"⏸ Pause":"▶ Play"},150);
  shell.addEventListener("click",e=>{
   if(e.target.id==="cmShade")return closeMore();
+  const tab=e.target.closest("[data-tab]");if(tab)return openTab(tab.dataset.tab);
   const btn=e.target.closest("[data-do]");if(!btn)return;const id=btn.dataset.do;
-  if(id!=="more"&&id!=="speed"&&id!=="stepping")closeMore();
-  if(id==="more"){setMore(el("cmMore").hidden);return}
+  if(id!=="speed"&&id!=="stepping")closeMore();
   if(id==="matchCentre")return window.Dugout?.matchCentre();
   if(id==="season")return window.Dugout?.season();
   if(id==="ageGroup")return window.Dugout?.age();
