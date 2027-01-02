@@ -43,10 +43,10 @@ function plan(st,from){
  P.forEach((p,i)=>{
   if(i===c)return;
   const t=move(p,opps,line,7),l=lane(carrier,t,opps);
-  const gk=i===0?30:0;
+  const gk=i===0&&P.length>3?30:0;
   options.push({chain:[{i,t}],score:value(carrier,t,t)-gk-stale(i),tight:l});
   P.forEach((q,j)=>{
-   if(j===i||j===0)return;
+   if(j===i||(j===0&&P.length>3))return;
    const u=j===c?move(q,opps,line,16):move(q,opps,line,12),l2=lane(t,u,opps);
    options.push({chain:[{i,t},{i:j,t:u}],score:(value(carrier,t,t)*.35+value(t,carrier,u)*.35)+(carrier.y-u.y)*.8-gk-4-stale(i)-(j===c?0:stale(j)),tight:Math.min(l,l2)});
   });

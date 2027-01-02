@@ -97,8 +97,28 @@ const formations={
 "442":[[50,88],[18,72],[38,76],[62,76],[82,72],[18,52],[38,57],[62,57],[82,52],[35,30],[65,30]],
 "352":[[50,88],[25,72],[50,76],[75,72],[15,55],[35,58],[50,52],[65,58],[85,55],[35,30],[65,30]],
 "4231":[[50,88],[18,72],[38,76],[62,76],[82,72],[35,58],[65,58],[18,36],[50,42],[82,36],[50,25]],
-"4141":[[50,88],[18,72],[38,76],[62,76],[82,72],[50,63],[18,43],[38,48],[62,48],[82,43],[50,25]]
+"4141":[[50,88],[18,72],[38,76],[62,76],[82,72],[50,63],[18,43],[38,48],[62,48],[82,43],[50,25]],
+"3v3":[[50,68],[24,46],[76,46]],
+"5-121":[[50,91],[50,72],[20,50],[80,50],[50,28]],
+"5-22":[[50,91],[28,70],[72,70],[28,38],[72,38]],
+"7-231":[[50,91],[30,73],[70,73],[16,48],[50,54],[84,48],[50,26]],
+"7-321":[[50,91],[20,70],[50,75],[80,70],[34,49],[66,49],[50,26]],
+"9-323":[[50,91],[22,72],[50,76],[78,72],[35,53],[65,53],[16,30],[50,24],[84,30]],
+"9-332":[[50,91],[22,72],[50,76],[78,72],[18,48],[50,55],[82,48],[35,27],[65,27]]
 };
+const SIZES={3:["3v3"],5:["5-121","5-22"],7:["7-231","7-321"],9:["9-323","9-332"],11:["433","442","352","4231","4141"]};
+const label=f=>f==="3v3"?"3v3":f.includes("-")?f.split("-")[1].split("").join("-"):f.split("").join("-");
+const squadSize=()=>(formations[formation]||formations["433"]).length;
+const baseShape=()=>SIZES[squadSize()][0];
+/* put the right number of players on the board for the shape */
+function syncSquad(){
+ const n=squadSize();
+ while(players.length>n)players.pop().el.remove();
+ playersLayer.querySelectorAll(".player:not(.opp)").forEach(el=>{if(+el.dataset.player>=n)el.remove()});
+ while(players.length<n)createPlayer(players.length);
+ if(players[0])players[0].el.classList.toggle("gk",n>3);
+ pitch.dataset.size=n;
+}
 let formation="433",tool="select",players=[],opps=[],arrows=[],history=[],redoStack=[],sequence=[],recording=false,playing=false,playIndex=0,raf=0,ballPos={x:50,y:50},frozen=false,returnQueue=[],playbackSpeed=1;
 let names=Array.from({length:11},(_,i)=>"Player "+(i+1));
 const key="wealdstone_pro_coach_v8";
@@ -110,9 +130,9 @@ function shirt(i){return numbers[i]||String(i+1)}
 window.shirtNumber=shirt;
 function teamSheet(){
  const m=document.getElementById("modal");m.classList.remove("hidden");
- m.innerHTML='<h2>👥 Starting XI</h2><p>Number and name for each position. Position 1 is the goalkeeper.</p><div id="teamRows"></div><hr><button id="teamSave">✅ Save XI</button> <button id="teamClose">Cancel</button>';
+ m.innerHTML='<h2>👥 Starting team</h2><p>Number and name for each position. Position 1 is the goalkeeper.</p><div id="teamRows"></div><hr><button id="teamSave">✅ Save XI</button> <button id="teamClose">Cancel</button>';
  const box=m.querySelector("#teamRows");
- for(let i=0;i<11;i++){
+ for(let i=0;i<players.length;i++){
   const row=document.createElement("div");row.className="row";
   const num=document.createElement("input"),name=document.createElement("input");
   num.value=shirt(i);num.inputMode="numeric";num.maxLength=2;num.dataset.num=i;num.setAttribute("aria-label","Shirt number "+(i+1));num.style.cssText="flex:0 0 56px;width:56px;min-width:0;font-size:16px;padding:8px;text-align:center;-webkit-user-select:text;user-select:text";
@@ -121,8 +141,8 @@ function teamSheet(){
  }
  m.querySelector("#teamClose").onclick=()=>m.classList.add("hidden");
  m.querySelector("#teamSave").onclick=()=>{
-  names=[...box.querySelectorAll("[data-name]")].map((el,i)=>el.value.trim()||"Player "+(i+1));
-  numbers=[...box.querySelectorAll("[data-num]")].map((el,i)=>el.value.trim()||String(i+1));
+  box.querySelectorAll("[data-name]").forEach((el,i)=>names[i]=el.value.trim()||"Player "+(i+1));
+  box.querySelectorAll("[data-num]").forEach((el,i)=>numbers[i]=el.value.trim()||String(i+1));
   players.forEach((p,i)=>{p.name=names[i];renderPlayer(p)});
   let kept=true;try{localStorage.setItem(teamKey,JSON.stringify({names,numbers}))}catch(_){kept=false}
   persist();m.classList.add("hidden");msg(kept?"STARTING XI SAVED":"XI UPDATED • COULD NOT SAVE ON THIS PHONE");
@@ -156,16 +176,8 @@ function resetPlayersToFormation(){
 function ensureBoardIntegrity(){
   pitch.style.position="relative";
   playersLayer.querySelectorAll(".player").forEach(el=>{el.style.display="flex";el.style.visibility="visible";el.style.opacity="1";el.style.pointerEvents="auto";el.style.zIndex=el.classList.contains("opp")?"19":"20"});
-  const domPlayers=[...playersLayer.querySelectorAll(".player:not(.opp)")];
-  if(domPlayers.length!==players.length){
-    players.forEach(p=>{if(p.el&&p.el.parentNode)p.el.remove()});
-    players=[];
-    for(let i=0;i<11;i++)createPlayer(i);
-  }
   if(!formations[formation]) formation="433";
-  playersLayer.querySelectorAll(".player:not(.opp)").forEach(el=>{if(!players.some(p=>p.el===el))el.remove()});
-  while(players.length<11)createPlayer(players.length);
-  if(players.length>11){players.slice(11).forEach(p=>p.el.remove());players=players.slice(0,11)}
+  syncSquad();
   players.forEach((p,i)=>{
     if(!Number.isFinite(p.x)||!Number.isFinite(p.y)){p.x=formations[formation][i][0];p.y=formations[formation][i][1]}
     if(!p.name)p.name=names[i]||("Player "+(i+1));
@@ -177,8 +189,8 @@ function ensureBoardIntegrity(){
   ball.style.display="flex";
   draw();
 }
-function newSession(){if(!confirm("Start a new session? This clears the board and notes."))return;stopPlayback();clearSelection();pushHistory();redoStack=[];formation="433";players.forEach((p,i)=>{p.x=formations[formation][i][0];p.y=formations[formation][i][1];renderPlayer(p)});arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];setBall(50,50);notes.value="";draw();persist();document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{playbackSpeed=Number(b.dataset.speed)||1;document.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("active",x===b));msg("PLAYBACK SPEED • "+playbackSpeed+"×")});
-document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation==="433"));msg("NEW SESSION • 4-3-3 READY")}
+function newSession(){if(!confirm("Start a new session? This clears the board and notes."))return;stopPlayback();clearSelection();pushHistory();redoStack=[];formation=baseShape();syncSquad();players.forEach((p,i)=>{p.x=formations[formation][i][0];p.y=formations[formation][i][1];renderPlayer(p)});arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];setBall(50,50);notes.value="";draw();persist();document.querySelectorAll("[data-speed]").forEach(b=>b.onclick=()=>{playbackSpeed=Number(b.dataset.speed)||1;document.querySelectorAll("[data-speed]").forEach(x=>x.classList.toggle("active",x===b));msg("PLAYBACK SPEED • "+playbackSpeed+"×")});
+document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===formation));msg("NEW SESSION • "+label(formation)+" READY")}
 
 function persist(){
  updateTimeline();try{localStorage.setItem(key,JSON.stringify(snapshot()))}catch(_){}}
@@ -269,13 +281,13 @@ function createPlayer(i){
  let el=layer.querySelector('.player[data-player="'+i+'"]');
  if(!el){
   el=document.createElement("div");
-  el.className="player"+(i===0?" gk":"");
+  el.className="player"+(i===0&&squadSize()>3?" gk":"");
   el.dataset.player=String(i);
   el.innerHTML='<span class="num">'+(i+1)+'</span><span class="nm"></span>';
   layer.appendChild(el);
  }
  el.classList.add("player");
- if(i===0)el.classList.add("gk");
+ if(i===0&&squadSize()>3)el.classList.add("gk");
  const p={i,x:formations[formation][i][0],y:formations[formation][i][1],name:names[i],el};players.push(p);renderPlayer(p);dragPlayer(p)
 }
 function dragPlayer(p){
@@ -378,12 +390,12 @@ elDown(ball,e=>{
  const up=()=>finish(false),cancel=()=>finish(true);
  ball.addEventListener("pointermove",move,{passive:false});ball.addEventListener("pointerup",up,{passive:true});ball.addEventListener("pointercancel",cancel,{passive:true});
 });
-function setFormation(f){if(!boardReady())return;pushHistory();formation=f;players.forEach((p,i)=>{p.x=formations[f][i][0];p.y=formations[f][i][1];renderPlayer(p)});document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===f));draw();persist();msg("FORMATION • "+f)}
+function setFormation(f){if(!formations[f]||!boardReady())return;pushHistory();if(formations[f].length!==squadSize()){arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];setBall(50,50);loaded=null}formation=f;syncSquad();players.forEach((p,i)=>{p.x=formations[f][i][0];p.y=formations[f][i][1];renderPlayer(p)});document.querySelectorAll("[data-formation]").forEach(b=>b.classList.toggle("active",b.dataset.formation===f));draw();persist();msg("FORMATION • "+f)}
 function formationMenu(){
- const m=document.getElementById("modal");m.classList.remove("hidden");
- const labels={"433":"4-3-3 • Balanced","442":"4-4-2 • Classic","352":"3-5-2 • Midfield Control","4231":"4-2-3-1 • Double Pivot","4141":"4-1-4-1 • Compact"};
- m.innerHTML='<h2>📐 Formations</h2><p>Choose the starting shape. Players are repositioned without changing your coaching engine.</p><div class="formation-grid">'+Object.keys(labels).map(f=>'<button data-formation-menu="'+f+'"><strong>'+f+'</strong><span>'+labels[f].split(' • ')[1]+'</span></button>').join('')+'</div><hr><button id="formationClose">Close</button>';
- m.querySelectorAll("[data-formation-menu]").forEach(b=>b.onclick=()=>{setFormation(b.dataset.formationMenu);m.classList.add("hidden")});
+ const m=openModal('<h2>📐 Formations</h2><h3>Players each side</h3><div id="sizes" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"></div><h3>Shape</h3><div class="formation-grid" id="shapes"></div><button id="formationClose">Close</button>');
+ const add=(box,text,on,fn)=>{const b=document.createElement("button");b.textContent=text;if(on)b.className="active";b.onclick=fn;m.querySelector(box).appendChild(b)};
+ Object.keys(SIZES).forEach(n=>add("#sizes",n+"v"+n,+n===squadSize(),()=>{if(+n!==squadSize())setFormation(SIZES[n][0]);if(!frozen)formationMenu()}));
+ SIZES[squadSize()].forEach(f=>add("#shapes",label(f),f===formation,()=>{setFormation(f);m.classList.add("hidden")}));
  m.querySelector("#formationClose").onclick=()=>m.classList.add("hidden");
 }
 function setViewMode(mode){
@@ -423,7 +435,7 @@ function redo(){stopPlayback();clearSelection();if(!redoStack.length){msg("NOTHI
 function restore(s){
   if(!s||typeof s!=="object")throw new Error("Invalid session");
   formation=formations[s.formation]?s.formation:"433";
-   while(players.length<11)createPlayer(players.length);
+   syncSquad();
   players.forEach((p,i)=>{
     const q=Array.isArray(s.players)&&s.players[i]?s.players[i]:formations[formation][i];
     p.x=Number.isFinite(q.x)?clamp(q.x,1,99):formations[formation][i][0];
@@ -545,7 +557,7 @@ function showStep(movers,from,to,receiver){
  const no=p=>"#"+window.shirtNumber(players.indexOf(p));
  const passer=players.find(p=>Math.hypot(p.x-from.x,p.y-from.y)<5);
  const parts=[];
- if(to&&run.phases[playIndex]?.act?.type!=="ball")parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot / header":"Ball in"));
+ if(to&&run.phases[playIndex]?.act?.type!=="ball")parts.push(receiver?(passer&&passer!==receiver?no(passer)+" → "+no(receiver):"Ball to "+no(receiver)):(to.y<=2?"Shot":"Ball in"));
  const runners=movers.filter(m=>Math.hypot(m.x1-m.x0,m.y1-m.y0)>=4).map(m=>no(m.p));
  if(runners.length>4)parts.push("Team shifts");
  else if(runners.length)parts.push(runners.join(" ")+(runners.length>1?" run":" runs"));
@@ -574,7 +586,7 @@ function play(){
   run.start=boardState();playIndex=0;
   const corner=(b.x<8||b.x>92)&&(b.y<8||b.y>92);
   run.exact=!!(loaded&&loaded.sig===sig&&loaded.exact);
-  run.team=!run.exact&&!corner&&players.length>=8&&((loaded&&loaded.sig===sig)||planSig===sig);
+  run.team=!run.exact&&!corner&&players.length>=5&&((loaded&&loaded.sig===sig)||planSig===sig);
   run.ran={};run.block=opps.map(o=>({x:o.x,y:o.y}));run.ball0={x:b.x,y:b.y};
  }
  clearSolutionVisuals();playing=true;runStep();
@@ -1005,6 +1017,54 @@ Object.assign(presetLibrary,{
 });
 presetLibrary["counter-press"]=defencePlay("Counter-Press: Five Seconds","Lose it, hunt it. If we can't win it in five, drop.",["Nearest man goes straight away","Others lock the passes around him","Not won in five seconds: recover the shape"],"high",[[60,32],[66,26],[50,22],[34,28]],theirShape);
 presetLibrary["low-block"]=defencePlay("Low Block: Protect The Lead","Narrow and deep, show them wide, clear your lines.",["Stay narrow, protect the middle","Slide across, don't dive in","Head it away and step up together"],"low",[[50,58],[20,66],[50,62],[86,72]],[[50,8],[16,48],[36,40],[64,40],[84,48],[50,56],[34,66],[66,66],[14,76],[50,80],[88,76]]);
+/* ===== Pro-style patterns, then plays built for each small-sided format ===== */
+function ownPlay(shape,title,why,points,players,ball,steps){
+ const at=players.map(q=>q.slice()),arrows=[];let from=ball;
+ steps.forEach(([runs,to,note])=>{
+  Object.entries(runs).forEach(([i,q])=>{arrows.push({type:"run",i:+i,x1:at[i][0],y1:at[i][1],x2:q[0],y2:q[1]});at[i]=q.slice()});
+  const end=Array.isArray(to)?to:at[to];
+  arrows.push({type:"pass",x1:from[0],y1:from[1],x2:end[0],y2:end[1],...(Array.isArray(to)?{}:{receiver:to}),note:note||""});from=end.slice();
+ });
+ const opps=shape.length&&formations[shape].length===11?theirBlock(ball[0],ball[1]):formations[shape].map(q=>({x:q[0],y:Math.max(5,100-q[1])}));
+ return{title,formation:shape,why,points,notes:why,exact:true,players,opps,ball,arrows};
+}
+Object.assign(presetLibrary,{
+"inverted-fb":ownPlay("433","Full-Back Steps Inside","Gives you an extra body in midfield and opens the pass out to the winger.",["Right-back moves in beside the 6","Their winger has to choose","Winger stays wide on the line"],
+ [[50,92],[14,72],[36,80],[64,80],[86,72],[34,58],[50,66],[66,52],[12,34],[50,26],[90,36]],[36,80],
+ [[{4:[62,66]},3,"Full-back steps inside"],[{},4,"Play into the extra man"],[{7:[72,40]},10,"Winger is free: find him"],[{4:[70,50],9:[54,14]},7,"Run inside the full-back"],[{},9,"Square it"],[{},[50,0]]]),
+"box-midfield":ownPlay("433","Box Midfield","Four in the middle against their three.",["Three at the back","Two sit, two play higher","Wingers hold the width"],
+ [[50,92],[22,76],[42,80],[62,78],[80,68],[38,60],[60,62],[66,42],[10,36],[50,22],[90,36]],[42,80],
+ [[{4:[38,42]},5,"Into the box"],[{},6,"Move them across"],[{4:[34,40]},4,"Find the higher man"],[{8:[14,18]},8,"Winger in behind"],[{9:[46,11],7:[58,18]},9,"Cut it back"],[{},[50,0]]]),
+"overload-isolate":ownPlay("433","Overload One Side, Isolate The Other","Pull them all over to the left, then leave your right winger one v one.",["Crowd the ball side","Far winger stays wide and waits","Switch it early and hard"],
+ [[50,90],[18,60],[36,70],[62,70],[70,58],[20,48],[46,54],[32,40],[8,34],[46,22],[93,30]],[18,60],
+ [[{7:[20,34]},5,"Bring them to the ball"],[{},7,"Keep it tight"],[{},6,"Out of the crowd"],[{10:[90,24]},10,"Big switch"],[{10:[74,13],9:[48,9],7:[40,18]},9,"Take him on, then cut back"],[{},[50,0]]]),
+"3-triangle":ownPlay("3v3","Make A Triangle","Give the player with the ball two choices.",["Spread out","Pass and move","Dribble if it's open"],[[50,70],[20,52],[80,52]],[50,70],
+ [[{},1,"Pass to a side"],[{2:[66,28]},0,"Set it back"],[{},2,"Through to the runner"],[{},[54,2]]]),
+"3-onetwo":ownPlay("3v3","Give And Go","Pass, sprint past, get it back.",["Pass then run","Friend plays it first time","Finish low"],[[50,72],[24,48],[78,50]],[50,72],
+ [[{},1],[{0:[40,26]},0,"Go! Get it back"],[{},[46,2]]]),
+"3-switch":ownPlay("3v3","Try The Other Side","If it's crowded, go round the back.",["Look before you pass","Back is not bad","Attack the space"],[[50,66],[18,40],[82,44]],[18,40],
+ [[{},0,"Back out of trouble"],[{2:[84,24]},2,"Other side"],[{2:[62,14]},2,"Dribble at goal"],[{},[52,2]]]),
+"5-buildout":ownPlay("5-121","Play Out From The Keeper","Wide players open the pitch, defender offers underneath.",["Go wide early","Body side-on","Forward if you can"],[[50,92],[50,76],[12,62],[88,62],[50,38]],[50,92],
+ [[{},2,"Roll it wide"],[{1:[34,66]},1,"Support underneath"],[{4:[40,40]},4,"Into the striker"],[{3:[78,24]},3,"Run beyond"],[{},[55,0]]]),
+"5-diamond":ownPlay("5-121","Diamond Third Man","Play through the striker to the far runner.",["Striker shows","Lay it off","Third player runs"],[[50,92],[50,70],[18,52],[82,52],[50,30]],[50,70],
+ [[{4:[48,40]},4,"Into feet"],[{},2,"Lay it off"],[{3:[66,18]},3,"Third man!"],[{},[55,0]]]),
+"5-onetwo":ownPlay("5-22","Wall Pass Down The Side","Two v one on the wing.",["Drive at the defender","Striker is the wall","Cross it low"],[[50,92],[30,72],[72,66],[30,36],[74,40]],[72,66],
+ [[{},4],[{2:[90,26]},2,"Give and go"],[{3:[46,12]},3,"Low across goal"],[{},[50,0]]]),
+"5-counter":ownPlay("5-22","Break Fast","Forward first when you win it.",["First pass forward","Two run, two stay","Shoot early"],[[50,92],[32,72],[68,72],[30,48],[70,52]],[32,72],
+ [[{3:[36,40]},3,"Forward first"],[{4:[74,20]},4,"Release him"],[{3:[42,12]},3,"Follow in"],[{},[48,0]]]),
+"7-buildout":ownPlay("7-231","Build Out Through Midfield","Split the two at the back and use the middle player.",["Defenders split wide","Middle player shows","Wide players high"],[[50,92],[24,78],[76,78],[12,50],[50,62],[88,50],[50,28]],[50,92],
+ [[{},1,"Split and receive"],[{4:[40,58]},4,"Show for it"],[{},2,"Switch the side"],[{5:[90,34]},5,"Down the line"],[{6:[52,13],3:[32,16]},6,"Low cross"],[{},[50,0]]]),
+"7-thirdman":ownPlay("7-231","Striker Sets, Midfielder Runs","Draw them up, then run past.",["Striker comes short","Set it first time","Runner goes beyond"],[[50,92],[30,74],[70,74],[14,48],[50,56],[86,48],[50,28]],[30,74],
+ [[{6:[46,40]},6,"Into the striker"],[{},3,"Set it wide"],[{4:[60,18]},4,"Midfielder goes"],[{},[54,0]]]),
+"7-overload":ownPlay("7-321","Full-Back Overlap","Make two v one out wide.",["Winger holds it","Full-back goes outside","Cut it back"],[[50,92],[22,70],[50,76],[80,66],[34,52],[68,46],[50,28]],[50,76],
+ [[{},5],[{3:[92,30]},3,"Overlap"],[{3:[86,16],6:[50,14],4:[42,26]},4,"Cut it back"],[{},[50,0]]]),
+"9-buildout":ownPlay("9-323","Three At The Back Build-Up","Spare defender carries it in, midfield gets between lines.",["Back three spread","One midfielder drops, one goes","Wingers wide"],[[50,92],[18,76],[50,80],[82,76],[36,58],[66,52],[10,34],[50,26],[90,34]],[50,80],
+ [[{},1],[{4:[30,58]},4,"Inside pass"],[{5:[60,38]},5,"Between the lines"],[{8:[86,20]},8,"Winger in behind"],[{7:[52,11],6:[30,14]},7,"Across goal"],[{},[50,0]]]),
+"9-switch":ownPlay("9-323","Switch To The Free Winger","Draw them one side, attack the other.",["Keep it on the left","Far winger waits","Switch early"],[[50,90],[24,66],[50,74],[76,68],[34,50],[60,56],[12,36],[42,28],[92,32]],[24,66],
+ [[{},6],[{},4,"Set it back"],[{},5,"Across"],[{8:[88,22]},8,"Free man"],[{8:[72,12],7:[46,9],6:[36,18]},7,"Cut back"],[{},[50,0]]]),
+"9-underlap":ownPlay("9-332","Underlap Into The Box","Run inside the wide player.",["Wide player holds","Midfielder runs inside","Two strikers attack goal"],[[50,92],[22,72],[50,76],[78,70],[16,48],[48,56],[88,40],[36,28],[64,28]],[48,56],
+ [[{},6,"Out wide"],[{5:[72,18]},5,"Underlap"],[{7:[44,10],8:[58,14]},7,"Across the box"],[{},[50,0]]])
+});
 /* ===== Match-day quick tactics ===== */
 const quickTactics=[
  {name:"🚀 Start fast",shape:"433",say:["Press their first pass","First ball forward","Win the first 50-50s"],plays:["high-press","win-and-go"]},
@@ -1016,9 +1076,18 @@ const quickTactics=[
  {name:"⚡ Giving it away",shape:"433",say:["Two-touch, keep it simple","Lose it, press for five seconds","Then recover the shape"],plays:["counter-press","third-man"]},
  {name:"🔁 Just conceded",shape:"433",say:["Heads up, stay in shape","Next five minutes: win your duels","No rushing, get a foothold"],plays:["mid-block","goal-kick"]}
 ];
+function tacticsFor(n){
+ if(n===11)return quickTactics;
+ const ids=Object.keys(presetLibrary).filter(id=>formations[presetLibrary[id].formation].length===n);
+ const t=(name,say,i)=>({name,shape:presetLibrary[ids[i%ids.length]].formation,say,plays:[ids[i%ids.length]]});
+ return[t("🚀 Start fast",["First look forward","Chase every ball together","Be brave"],n>3?ids.length-1:0),
+  t("🔥 They press us",["Spread out","Give the ball carrier two choices","Back is fine"],0),
+  t("🧱 They sit back",["Move it side to side","Take players on","Shoot when you see goal"],n>3?2:2),
+  t("🔁 Just conceded",["Heads up","Next pass simple","Enjoy it"],1)];
+}
 function showTactic(t){
  const m=openModal('<h2></h2><ul></ul><button id="qShape">📐 Put us in this shape</button><h3>Plays for it</h3><div id="qPlays"></div><hr><button id="qBack">← Back</button>');
- m.querySelector("h2").textContent=t.name+" • "+t.shape.split("").join("-");
+ m.querySelector("h2").textContent=t.name+" • "+label(t.shape);
  t.say.forEach(x=>{const li=document.createElement("li");li.textContent=x;li.style.cssText="font-size:17px;margin-bottom:6px";m.querySelector("ul").appendChild(li)});
  m.querySelector("#qShape").onclick=()=>{m.classList.add("hidden");setFormation(t.shape)};
  t.plays.forEach(id=>{const b=document.createElement("button");b.textContent="▶ "+presetLibrary[id].title;b.style.cssText="width:100%;margin-bottom:6px";b.onclick=()=>previewPreset(id);m.querySelector("#qPlays").appendChild(b)});
@@ -1039,7 +1108,7 @@ function runPlan(steps){if(!boardReady())return;pushHistory();sequence=steps.map
 function boardReady(){if(frozen){document.getElementById("modal").classList.add("hidden");msg("UNLOCK THE BOARD FIRST");return false}stopPlayback();clearSelection();return true}
 function loadPreset(id){
  const s=presetLibrary[id];if(!s)return;
- pushHistory();formation=s.formation;while(players.length<11)createPlayer(players.length);
+ pushHistory();formation=s.formation;syncSquad();
  players.forEach((p,i)=>{const q=s.players[i];p.x=q[0];p.y=q[1];p.name=names[i];renderPlayer(p)});
  arrows=(s.arrows||[]).map(a=>({...a}));sequence=(s.arrows||[]).map(a=>({...a}));opps.forEach(o=>o.el.remove());opps=[];
  if(Array.isArray(s.opps))s.opps.slice(0,20).forEach(o=>{if(Number.isFinite(o.x)&&Number.isFinite(o.y))addOppAt(clamp(o.x,1,99),clamp(o.y,1,99),true)});
@@ -1118,7 +1187,7 @@ function drillPreview(id){
 }
 function loadTraining(id){
  const s=trainingLibrary[id];if(!s)return;
- pushHistory();formation=s.formation;while(players.length<11)createPlayer(players.length);
+ pushHistory();formation=s.formation;syncSquad();
  players.forEach((p,i)=>{const q=s.players[i];p.x=q[0];p.y=q[1];p.name=names[i];renderPlayer(p)});
  arrows=(s.arrows||[]).map(a=>({...a}));sequence=(s.arrows||[]).map(a=>({...a}));
  opps.forEach(o=>o.el.remove());opps=[];setBall(s.ball[0],s.ball[1]);notes.value=s.notes||"";draw();persist();
@@ -1145,6 +1214,7 @@ function loadPress(type){
   low:[[50,43],[27,49],[50,47],[73,49],[20,60],[38,58],[62,58],[80,60],[32,70],[68,70]],
   trap:[[58,18],[38,24],[70,23],[82,34],[67,38],[78,48],[60,44],[48,50],[74,56],[54,34]]
  };
+ if(squadSize()<11){const push={high:-6,mid:6,low:18,trap:-6}[type]||0;shapes[type]=formations[formation].map((q,i)=>[type==="trap"&&i?q[0]*.6+38:q[0],Math.max(5,100-q[1]+(i||squadSize()<5?push:0))])}
  pushHistory();opps.forEach(o=>o.el.remove());opps=[];
  (shapes[type]||shapes.high).forEach((q,i)=>addOppAt(q[0],q[1],true));
  opps.forEach((o,i)=>{o.el.dataset.label=type==="trap"?(i<3?"TRIGGER":"COVER"):(type==="high"?"PRESS":"BLOCK");o.el.classList.toggle("press-trigger",type==="trap"&&i<3);o.el.classList.toggle("cover",type==="trap"&&i>=3);renderOpp(o)});
@@ -1158,7 +1228,12 @@ function library(){
  '<div class="row" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"><button data-libfilter="build" class="active">🟦 Build</button><button data-libfilter="attack">🎯 Attack</button><button data-libfilter="set">🚩 Corners</button><button data-libfilter="defend">🛡️ Defend</button></div>'+
  '<div id="libraryCards" style="margin-top:8px"></div>'+
  '<hr><button id="mSave">💾 Save Current</button> <button id="mLoad">📂 My Plays</button> <button id="mClose">Close</button>';
- const groups={build:[["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"],["beat-press","🧲 Beat The Press: Off The 6"],["long-second","🎈 Go Long: Second Ball"]],attack:[["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"],["one-two","↔️ One-Two Down The Right"],["through-ball","🗡️ Slide It In Behind"],["cross-three","🎯 Cross: Near, Far, Edge"],["win-and-go","💨 Win It And Go"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"],["long-throw","🤾 Long Throw Into The Box"],["quick-throw","⏱️ Quick Throw Down The Line"],["free-kick","🎯 Free Kick: Dummy And Deliver"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"],["high-press", "🔴 High Press: Lock Them Wide"],["mid-block", "🧱 Mid Block: Slide And Screen"],["defend-cross", "✋ Defending A Cross"],["counter-press","🐝 Counter-Press: 5 Seconds"],["low-block","🔒 Low Block: Protect The Lead"]]};
+ const groups={build:[["box-midfield","🟦 Box Midfield"],["goal-kick", "🧤 Goal Kick: Split And Play Out"],["third-man", "🔺 Third Man Through Midfield"],["wide-release", "↗️ Full-Back Release, Winger In Behind"],["switch", "🔄 Overload Left, Switch Right"],["beat-press","🧲 Beat The Press: Off The 6"],["long-second","🎈 Go Long: Second Ball"]],attack:[["inverted-fb","🔀 Full-Back Steps Inside"],["overload-isolate","⚖️ Overload And Isolate"],["overlap", "🎯 Overlap And Cutback"],["underlap", "⚡ Underlap Into The Box"],["counter", "🚀 Counter Attack: 3v2"],["one-two","↔️ One-Two Down The Right"],["through-ball","🗡️ Slide It In Behind"],["cross-three","🎯 Cross: Near, Far, Edge"],["win-and-go","💨 Win It And Go"]],set:[["near-post", "🚩 Corner: Near Post Flick"],["far-post", "🚩 Corner: Far Post Header"],["short-corner", "🚩 Short Corner 2v1"],["long-throw","🤾 Long Throw Into The Box"],["quick-throw","⏱️ Quick Throw Down The Line"],["free-kick","🎯 Free Kick: Dummy And Deliver"]],defend:[["press-trap", "🔴 High Press: Wide Trap"],["def-corner", "🛡️ Defending A Corner"],["high-press", "🔴 High Press: Lock Them Wide"],["mid-block", "🧱 Mid Block: Slide And Screen"],["defend-cross", "✋ Defending A Cross"],["counter-press","🐝 Counter-Press: 5 Seconds"],["low-block","🔒 Low Block: Protect The Lead"]]};
+ const n=squadSize();
+ if(n<11){
+  const row=m.querySelector(".row");row.remove();
+  Object.entries(presetLibrary).filter(([,s])=>formations[s.formation].length===n).forEach(([id,s])=>{const b=document.createElement("button");b.textContent="▶ "+s.title;b.style.cssText="width:100%;margin-bottom:6px";b.onclick=()=>previewPreset(id);m.querySelector("#libraryCards").appendChild(b)});
+ }
  const renderGroup=(key)=>{
   const box=m.querySelector("#libraryCards");box.innerHTML="";
   groups[key].forEach(([id,label])=>{
@@ -1168,7 +1243,7 @@ function library(){
  };
  m.querySelectorAll("[data-libfilter]").forEach(b=>b.onclick=()=>renderGroup(b.dataset.libfilter));
  m.querySelector("#mSave").onclick=save;m.querySelector("#mLoad").onclick=load;m.querySelector("#mClose").onclick=()=>m.classList.add("hidden");
- renderGroup("build");
+ if(n===11)renderGroup("build");
 }
 function hub(){
  const formationName=(formations[formation]&&formations[formation].name)||formation||"4-3-3";
@@ -1228,7 +1303,7 @@ function addOppAt(x,y,silent=false){if(frozen)return;if(!silent)pushHistory();co
 
 for(let i=0;i<11;i++)createPlayer(i);
 function hardResetBoard(){
-  formation="433"; names=Array.from({length:11},(_,i)=>"Player "+(i+1));
+  formation="433";syncSquad(); names=Array.from({length:11},(_,i)=>"Player "+(i+1));
   players.forEach((p,i)=>{p.x=formations[formation][i][0];p.y=formations[formation][i][1];p.name=names[i];renderPlayer(p)});
   arrows=[];sequence=[];opps.forEach(o=>o.el.remove());opps=[];ballPos={x:50,y:50};setBall(50,50);draw();
 }
@@ -1243,7 +1318,7 @@ if(saved){
   }
 }
 boardBooted=true;
-msg("READY • 11 PLAYERS + BALL");
+msg("READY • "+players.length+" PLAYERS + BALL");
 window.isRecording=()=>recording;window.isPlaying=()=>playing;window.setTool=setTool;window.setViewMode=setViewMode;window.jumpToStep=jumpToStep;window.pressMenu=pressMenu;window.loadPress=loadPress;function replayFromStart(){if(!sequence.length){msg("LOAD OR RECORD A PLAY FIRST");return false}stopPlayback();clearSelection();if(run.sig===JSON.stringify(sequence)&&run.start)putBoard(run.start);playIndex=0;run.from=null;play();return true}
 /* Fix a play: step through it, drag players where you want them, save it as your own. */
 let capture=null,edit=null;
@@ -1325,10 +1400,10 @@ function loadSaved(play){
 function matchDay(){
  const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><button id="mdCentre" class="primary-action" style="width:100%">⏱ Match centre: clock, subs and score</button><h3>What\'s happening?</h3><div id="mdQuick" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
  m.querySelector("#mdCentre").onclick=()=>window.Dugout?.matchCentre();
- m.querySelector("#mdShape").textContent="Shape: "+(formations[formation]?.name||formation.split("").join("-"));
+ m.querySelector("#mdShape").textContent="Shape: "+label(formation);
  const xi=m.querySelector("#mdXI");xi.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:14px";
  players.forEach((p,i)=>{const e=document.createElement("div");e.textContent=window.shirtNumber(i)+"  "+names[i];xi.appendChild(e)});
- quickTactics.forEach(t=>{const b=document.createElement("button");b.textContent=t.name;b.style.minHeight="48px";b.onclick=()=>showTactic(t);m.querySelector("#mdQuick").appendChild(b)});
+ tacticsFor(squadSize()).forEach(t=>{const b=document.createElement("button");b.textContent=t.name;b.style.minHeight="48px";b.onclick=()=>showTactic(t);m.querySelector("#mdQuick").appendChild(b)});
  const box=m.querySelector("#mdPlays");
  if(!d.plays.length)box.textContent="No plays picked yet.";
  d.plays.forEach((p,n)=>{
@@ -1377,7 +1452,7 @@ function addBackup(text){
  if(!mine.notes&&theirs.notes)mine.notes=String(theirs.notes);
  writeMatch(mine);if(data.season)window.Dugout?.merge(data.season);load();msg(added+" PLAY"+(added===1?"":"S")+" ADDED");
 }
-window.WB={drill:id=>drillPreview(id),matchDay,step:toggleStepping,edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
+window.WB={size:()=>squadSize(),setSize:n=>{if(SIZES[n]&&n!==squadSize())setFormation(SIZES[n][0])},drill:id=>drillPreview(id),matchDay,step:toggleStepping,edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}

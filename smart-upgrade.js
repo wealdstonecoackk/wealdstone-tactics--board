@@ -58,12 +58,12 @@ const count=(m,t)=>m.events.filter(e=>e.type===t).length;
 function ageScreen(){
  const m=screen("🎂 Age group","age");
  m.append(h("p","Sets match length and the heading reminder."));
- m.append(grid(3,Object.keys(AGES).map(a=>btn(a,()=>{data.age=a;data.length=0;write();ageScreen()},data.age===a?"active":""))));
+ m.append(grid(3,Object.keys(AGES).map(a=>btn(a,()=>{data.age=a;data.length=0;write();window.WB.setSize(AGES[a][0]);ageScreen()},data.age===a?"active":""))));
  if(data.age){
   const [n,total,ball]=AGES[data.age];
   m.append(h("h3",data.age+": "+n+"v"+n+" • size "+ball+" ball"));
   if(noHeading(data.age))m.append(h("p","No deliberate heading in matches (FA rule from 2026-27). A header is an indirect free kick."));
-  if(n<11)m.append(h("p","Note: the tactics board and plays still show 11-a-side."));
+  m.append(h("p","The board and play library now show "+n+"v"+n+"."));
   const row=h("div",null,{className:"row"}),input=h("input",null,{type:"number",min:1,max:120,value:length()});
   input.setAttribute("aria-label","Match length in minutes");
   input.onchange=()=>{const v=Math.round(Number(input.value));data.length=v>0&&v<=120&&v!==total?v:0;write()};
@@ -242,5 +242,8 @@ function merge(other){
 }
 /* plays with headers get a reminder for the youngest ages */
 function headingNote(text){return data.age&&noHeading(data.age)&&/\b(headers?|head it|flicks?|cross|corners?|long throw)\b/i.test(text)?data.age+": no deliberate heading. Keep the ball low.":""}
+/* the board follows the age group */
+const follow=()=>{if(data.age&&window.WB)window.WB.setSize(size())};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",follow,{once:true});else follow();
 window.Dugout={matchCentre,season:seasonScreen,age:ageScreen,export:()=>clean(data),merge,headingNote};
 })();

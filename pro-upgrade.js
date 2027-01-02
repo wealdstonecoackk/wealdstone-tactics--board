@@ -77,7 +77,7 @@ function boot(){
   const m=Math.round(W*.04),w=W-2*m,h=H-2*m,cx=W/2,cy=H/2,ux=w/68,uy=h/105,r=9.15*ux,c=ux*1.6;
   const rect=(x,y,a,b)=>"M"+x+" "+y+"h"+a+"v"+b+"h"+-a+"Z",ring=(x,y,q)=>"M"+(x-q)+" "+y+"a"+q+" "+q+" 0 1 0 "+2*q+" 0a"+q+" "+q+" 0 1 0 "+-2*q+" 0";
   let lines=rect(m,m,w,h)+"M"+m+" "+cy+"h"+w+ring(cx,cy,r),spots=ring(cx,cy,2.5),nets="";
-  [[m,1],[H-m,-1]].forEach(([y,d])=>{
+  if(pitch.dataset.size!=="3")[[m,1],[H-m,-1]].forEach(([y,d])=>{
    const depth=16.5*uy,spot=y+d*11*uy,edge=y+d*depth,dy=Math.abs(edge-spot),dx=Math.sqrt(Math.max(0,r*r-dy*dy));
    lines+=rect(cx-20.16*ux,y,40.32*ux,d*depth)+rect(cx-9.16*ux,y,18.32*ux,d*5.5*uy);
    if(dx)lines+="M"+(cx-dx)+" "+edge+"A"+r+" "+r+" 0 0 "+(d>0?0:1)+" "+(cx+dx)+" "+edge;
@@ -96,7 +96,7 @@ function boot(){
   art.setAttribute("viewBox","0 0 "+W+" "+H);
   art.innerHTML='<radialGradient id="light" cx=".5" cy=".5" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>'+bands+'<rect width="'+W+'" height="'+H+'" fill="url(#light)"/><path d="'+k.nets+'" fill="none" stroke="#fff" stroke-opacity=".5"/><path d="'+k.lines+'" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"/><path d="'+k.spots+'" fill="#fff"/>';
  }
- new ResizeObserver(drawPitch).observe(pitch);drawPitch();
+ new ResizeObserver(drawPitch).observe(pitch);new MutationObserver(drawPitch).observe(pitch,{attributeFilter:["data-size"]});drawPitch();
  const skin=document.createElement("style");skin.textContent=`
   .ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.12em}
   .cm-tiles i{color:#7fb2ff;display:flex}
@@ -248,7 +248,7 @@ function boot(){
    c.fillStyle=kit[2];c.font="bold 15px system-ui,sans-serif";c.fillText(label,x,y-9)};
   st.opps.forEach((o,i)=>disc(X(o.x),Y(o.y),KIT.them,"",i));
   st.players.forEach((p,i)=>{
-   disc(X(p.x),Y(p.y),i===0?KIT.gk:KIT.us,window.shirtNumber(i),i%4);
+   disc(X(p.x),Y(p.y),i===0&&st.players.length>3?KIT.gk:KIT.us,window.shirtNumber(i),i%4);
    const name=window.WB.name(i);if(/^Player \d+$/.test(name))return;
    c.font="bold 16px system-ui,sans-serif";c.lineWidth=4;c.strokeStyle="#000a";c.strokeText(name,X(p.x),Y(p.y)+38);c.fillStyle="#fff";c.fillText(name,X(p.x),Y(p.y)+38);
   });
