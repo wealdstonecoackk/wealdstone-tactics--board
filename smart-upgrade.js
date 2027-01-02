@@ -54,6 +54,82 @@ function bank(l){if(!l.since)return;const now=Date.now(),gone=Math.max(0,now-l.s
 const score=m=>[m.events.filter(e=>e.type==="goal").length,m.events.filter(e=>e.type==="against").length];
 const count=(m,t)=>m.events.filter(e=>e.type===t).length;
 
+/* ---------- fair subs ---------- */
+const shares=()=>new Map(totals().map(r=>[r.name,r.share]));
+/* Least minutes come on; on a tie, whoever is already on stays. The keeper, if chosen, stays. */
+function lineup(players,n,keeper,ms,season){
+ const fit=players.filter(p=>!p.hurt),stays=fit.filter(p=>p.name===keeper);
+ const rest=fit.filter(p=>p.name!==keeper).sort((a,b)=>Math.round((ms(a)-ms(b))/30000)||b.on-a.on||(season.get(a.name)??0)-(season.get(b.name)??0));
+ return new Set(stays.concat(rest).slice(0,n).map(p=>p.name));
+}
+const blockMs=l=>l.length*60000/(l.periods||4);
+const changes=(l,next)=>({on:l.players.filter(p=>!p.on&&next.has(p.name)),off:l.players.filter(p=>p.on&&!next.has(p.name))});
+function suggest(l){
+ const now=Date.now();
+ return changes(l,lineup(l.players,AGES[l.age]?AGES[l.age][0]:11,l.keeper,p=>mins(l,p,now),shares()));
+}
+/* play the whole match forward to show what the plan gives everyone */
+function forecast(names,n,total,periods,keeper){
+ const season=shares(),ps=names.map(name=>({name,ms:0,on:false})),blocks=[];
+ for(let k=0;k<periods;k++){
+  const next=lineup(ps,n,keeper,p=>p.ms,season);
+  blocks.push({at:Math.round(k*total/periods),on:ps.filter(p=>!p.on&&next.has(p.name)).map(p=>p.name),off:ps.filter(p=>p.on&&!next.has(p.name)).map(p=>p.name)});
+  ps.forEach(p=>{p.on=next.has(p.name);if(p.on)p.ms+=total*60000/periods});
+ }
+ return{blocks,players:ps};
+}
+function planScreen(opts){
+ const m=screen("🔁 Sub plan","plan"),f=forecast(data.squad,size(),length(),opts.periods,opts.keeper);
+ m.append(h("p",data.squad.length+" players • "+size()+"v"+size()+" • "+length()+" minutes"));
+ m.append(grid(3,[4,6,8].map(k=>btn(k+" blocks",()=>{opts.periods=k;planScreen(opts)},opts.periods===k?"active":""))));
+ if(data.squad.length<=size())m.append(h("p","No spare players, so no subs today."));
+ else f.blocks.forEach((b,i)=>{m.append(h("h3",i?b.at+" min":"Start"),h("p",i?(b.on.length?"On: "+b.on.join(", ")+" • Off: "+b.off.join(", "):"No change"):b.on.join(", ")))});
+ m.append(h("h3","Minutes each"),h("p",f.players.map(p=>p.name+" "+Math.round(p.ms/60000)+"'").join(" • ")));
+ m.append(grid(2,[btn("✅ Use this plan",()=>matchCentre(opts),"primary-action"),closeBtn()]));
+}
+
+/* ---------- session plans ---------- */
+const BANDS={
+ young:{warm:["warm-ball","warm-dynamic"],skill:["passing-gates","shooting-1v1"],game:["shooting-finishing","shooting-second-ball"],words:["Lots of touches","Have a go","Look up"]},
+ middle:{warm:["warm-ball","warm-dynamic"],skill:["passing-gates","passing-third","passing-rondo","shooting-1v1"],game:["possession-box","shooting-finishing","counter-press","transition-wave"],words:["Scan before it arrives","Move after you pass","React when we lose it"]},
+ older:{warm:["warm-dynamic","warm-ball"],skill:["passing-rondo","passing-third","shooting-cross","shooting-second-ball"],game:["pressing-triggers","defensive-unit","transition-wave","counter-press","possession-box"],words:["Play forward when it's on","Press as a unit","Talk to each other"]}};
+const NAMES={"warm-ball":"Ball Activation","warm-dynamic":"Dynamic Movement","shooting-second-ball":"Second Ball","post-stretch":"Cool-down Stretch",...DRILL_NAMES};
+const band=age=>["U7","U8","U9"].includes(age)?"young":["U10","U11","U12","U13"].includes(age)?"middle":"older";
+let turn=0;
+function buildSession(age,players,length){
+ const b=BANDS[band(age)],last=data.matches[data.matches.length-1],focus=(last&&last.work||[]).flatMap(k=>REVIEW[k]||[]);
+ const pick=(list,used)=>{const want=list.filter(id=>focus.includes(id)&&!used.includes(id)),pool=want.length?want:list.filter(id=>!used.includes(id));return pool[turn%pool.length]};
+ const warm=pick(b.warm,[]),skill=pick(b.skill,[warm]),game=pick(b.game,[warm,skill]);
+ const side=Math.min(AGES[age][0],Math.floor(players/2)),pitches=Math.max(1,Math.floor(players/(side*2||1))),spare=players-pitches*side*2;
+ const share=(k)=>Math.max(5,Math.round(length*k/5)*5);
+ const blocks=[["Warm-up",share(.17),warm],["Skill",share(.25),skill],["Game practice",share(.25),game]];
+ const cool=5,match=Math.max(5,length-cool-blocks.reduce((t,x)=>t+x[1],0));
+ const small=side+"v"+side+(pitches>1?" on "+pitches+" pitches":"")+(spare?", "+spare+" joker"+(spare>1?"s":"")+" playing for whoever has the ball":"");
+ return{blocks:blocks.concat([["Match: "+small,match,""],["Cool down and talk",cool,"post-stretch"]]),words:b.words,focus:last&&last.work||[]};
+}
+const GROUP={"passing-rondo":7,"possession-box":11,"passing-gates":8,"passing-third":4,"shooting-finishing":5,"shooting-1v1":4,"shooting-cross":6,"shooting-second-ball":4,"pressing-triggers":9,"defensive-unit":5,"transition-wave":9,"counter-press":8};
+function sessionScreen(o){
+ if(!data.age)return ageScreen();
+ o=o||{players:data.squad.length||10,length:60};
+ const m=screen("🗓 Session plan","session"),row=h("div",null,{className:"row"}),input=h("input",null,{type:"number",min:4,max:30,value:o.players});
+ input.setAttribute("aria-label","Players at training");
+ input.onchange=()=>{o.players=Math.min(30,Math.max(4,Math.round(Number(input.value))||10));sessionScreen(o)};
+ row.append(h("span",data.age+" • Players tonight"),input);m.append(row);
+ m.append(grid(3,[45,60,90].map(k=>btn(k+" min",()=>{o.length=k;sessionScreen(o)},o.length===k?"active":""))));
+ const plan=buildSession(data.age,o.players,o.length);
+ if(plan.focus.length)m.append(h("p","From your last match review: "+plan.focus.join(" and ")+"."));
+ let at=0;
+ plan.blocks.forEach(([title,len,id])=>{
+  m.append(h("h3",at+"–"+(at+len)+" min • "+title));at+=len;
+  if(!id)return;
+  const groups=GROUP[id]?Math.max(1,Math.round(o.players/GROUP[id])):1,b=btn("🏋️ "+NAMES[id]+(groups>1?" • "+groups+" groups":""),()=>window.WB.drill(id));b.style.width="100%";m.append(b);
+ });
+ m.append(h("h3","Say these tonight"),h("p",plan.words.join(" • ")));
+ if(noHeading(data.age))m.append(h("p",data.age+": no deliberate heading."));
+ const text=()=>data.age+" training, "+o.length+" min\n"+(()=>{let t=0;return plan.blocks.map(([title,len,id])=>{const s=t+"-"+(t+=len)+" "+title+(id?": "+NAMES[id]:"");return s}).join("\n")})();
+ m.append(grid(2,[btn("🔄 Different drills",()=>{turn++;sessionScreen(o)}),btn("📤 Send plan",()=>share(text())),btn("🎂 Age group",ageScreen),closeBtn()]));
+}
+
 /* ---------- age group ---------- */
 function ageScreen(){
  const m=screen("🎂 Age group","age");
@@ -92,20 +168,28 @@ function squadScreen(){
 }
 
 /* ---------- match centre ---------- */
-function matchCentre(){
+function matchCentre(opts){
+ opts=opts&&opts.periods?opts:{periods:4,keeper:"",opp:""};
  if(!data.age)return ageScreen();
  if(!data.squad.length&&!data.live)return squadScreen();
  const m=screen("⏱ Match centre","match");
  if(!data.live){
   const opp=h("input",null,{placeholder:"Who are we playing?",maxLength:40});
   opp.style.cssText="width:100%;font-size:16px;padding:10px;-webkit-user-select:text;user-select:text";
+  opp.value=opts.opp;opp.oninput=()=>opts.opp=opp.value;
+  const row=h("div",null,{className:"row"}),keep=h("select");keep.setAttribute("aria-label","Goalkeeper");
+  ["Rotate keeper"].concat(data.squad).forEach((name,i)=>keep.append(h("option",name,{value:i?name:""})));
+  keep.value=data.squad.includes(opts.keeper)?opts.keeper:"";keep.onchange=()=>opts.keeper=keep.value;row.append(h("span","In goal"),keep);
   m.append(h("p",data.age+" • "+size()+"v"+size()+" • "+length()+" minutes • "+data.squad.length+" in squad"),opp);
+  if(size()>3)m.append(row);
+  m.append(btn("🔁 See the sub plan",()=>planScreen(opts)));
   m.append(btn("▶ Set up match",()=>{
-   data.live={opp:opp.value.trim(),date:new Date().toISOString(),length:length(),age:data.age,played:0,since:0,events:[],
-    players:data.squad.map((name,i)=>({name,ms:0,on:i<size()}))};
+   data.live={opp:opp.value.trim(),date:new Date().toISOString(),length:length(),age:data.age,played:0,since:0,events:[],periods:opts.periods,keeper:size()>3&&data.squad.includes(opts.keeper)?opts.keeper:"",
+    players:data.squad.map(name=>({name,ms:0,on:false}))};
+   const first=lineup(data.live.players,size(),data.live.keeper,()=>0,shares());data.live.players.forEach(p=>p.on=first.has(p.name));
    write();matchCentre();
   },"primary-action"));
-  m.append(grid(2,[btn("👥 Edit squad",squadScreen),btn("🎂 Age group",ageScreen),btn("📊 Season",seasonScreen),closeBtn()]));
+  m.append(grid(2,[btn("👥 Edit squad",squadScreen),btn("🗓 Session plan",()=>sessionScreen()),btn("🎂 Age group",ageScreen),btn("📊 Season",seasonScreen),closeBtn()]));
   return;
  }
  const l=data.live,[us,them]=score(l),n=AGES[l.age]?AGES[l.age][0]:11;
@@ -120,6 +204,10 @@ function matchCentre(){
  const log=(type,who)=>{l.events.push({type,who:who||"",at:Math.floor(elapsed(l)/60000)});write();matchCentre()};
  m.append(grid(2,[btn("⚽ We scored",()=>scorer(log)),btn("🥅 They scored",()=>log("against"))]));
  m.append(grid(2,STATS.map(([t,label])=>btn(label+" • "+count(l,t),()=>log(t)))));
+ const subs=h("div",null,{className:"preview-card"}),subText=h("p"),subBtn=btn("🔁 Make these subs",()=>{
+  const c=suggest(l);bank(l);l.done=Math.floor(elapsed(l)/blockMs(l));c.off.forEach(p=>p.on=false);c.on.forEach(p=>p.on=true);write();matchCentre();
+ });
+ subs.append(subText,subBtn);if(l.players.filter(p=>!p.hurt).length>n)m.append(subs);
  const on=l.players.filter(p=>p.on).length;
  m.append(h("h3","Players • "+on+" of "+n+" on"));
  if(on>n)m.append(h("p","⚠️ Too many on the pitch for "+n+"v"+n+"."));
@@ -147,6 +235,11 @@ function matchCentre(){
   const ms=elapsed(l);time.textContent=clock(ms)+" / "+l.length+":00";
   time.style.color=ms>=l.length*60000?"#ffd84d":ms>=l.length*30000&&ms<l.length*30000+60000?"#8ab7ff":"#fff";
   cells.forEach((label,b)=>b.textContent=label());
+  const block=Math.floor(ms/blockMs(l)),due=block>(l.done||0)&&ms<l.length*60000,c=suggest(l),next=Math.round(((l.done||0)+1)*blockMs(l)/60000);
+  subs.style.borderColor=due?"#ffd84d":"";
+  const last=!due&&next>=l.length,swap=!last&&c.on.length+c.off.length>0;subBtn.hidden=!swap;
+  subText.textContent=(due?"⏰ SUBS NOW":last?"No more planned subs":"Next subs at "+next+" min")+(swap?" • On: "+(c.on.map(p=>p.name).join(", ")||"nobody")+" • Off: "+(c.off.map(p=>p.name).join(", ")||"nobody"):due?" • No change this time":"");
+  if(due&&l.buzzed!==block){l.buzzed=block;write();navigator.vibrate&&navigator.vibrate([200,100,200])}
  };
  tick();timer=setInterval(tick,1000);
 }
@@ -245,5 +338,5 @@ function headingNote(text){return data.age&&noHeading(data.age)&&/\b(headers?|he
 /* the board follows the age group */
 const follow=()=>{if(data.age&&window.WB)window.WB.setSize(size())};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",follow,{once:true});else follow();
-window.Dugout={matchCentre,season:seasonScreen,age:ageScreen,export:()=>clean(data),merge,headingNote};
+window.Dugout={session:()=>sessionScreen(),matchCentre,season:seasonScreen,age:ageScreen,export:()=>clean(data),merge,headingNote};
 })();

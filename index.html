@@ -1065,6 +1065,48 @@ Object.assign(presetLibrary,{
 "9-underlap":ownPlay("9-332","Underlap Into The Box","Run inside the wide player.",["Wide player holds","Midfielder runs inside","Two strikers attack goal"],[[50,92],[22,72],[50,76],[78,70],[16,48],[48,56],[88,40],[36,28],[64,28]],[48,56],
  [[{},6,"Out wide"],[{5:[72,18]},5,"Underlap"],[{7:[44,10],8:[58,14]},7,"Across the box"],[{},[50,0]]])
 });
+/* ===== Small-sided defending and restarts. In defending steps the second value is where their ball goes. ===== */
+function ownDefence(shape,title,why,points,players,ball,steps){
+ const at=players.map(q=>q.slice()),arrows=[];
+ steps.forEach(([runs,to,note])=>{
+  Object.entries(runs).forEach(([i,q])=>{arrows.push({type:"run",i:+i,x1:at[i][0],y1:at[i][1],x2:q[0],y2:q[1]});at[i]=q.slice()});
+  arrows.push({type:"ball",x:to[0],y:to[1],note:note||""});
+ });
+ const opps=formations[shape].map(q=>({x:q[0],y:Math.max(5,100-q[1])}));
+ let near=0;opps.forEach((o,i)=>{if(Math.hypot(o.x-ball[0],o.y-ball[1])<Math.hypot(opps[near].x-ball[0],opps[near].y-ball[1]))near=i});
+ opps[near]={x:ball[0],y:ball[1]};
+ return{title,formation:shape,why,points,notes:why,exact:true,players,opps,ball,arrows};
+}
+Object.assign(presetLibrary,{
+"3-defend":ownDefence("3v3","One Presses, Two Cover","Don't all chase the ball.",["Nearest goes to the ball","Others stay behind to help","Get back between ball and goal"],[[50,72],[26,52],[74,52]],[30,36],
+ [[{1:[31,43],0:[42,68],2:[56,60]},[50,40],"Nearest one goes"],[{0:[50,50],1:[36,62],2:[70,58]},[74,44],"Swap: new nearest goes"],[{2:[72,50],0:[55,66],1:[42,64]},[74,46],"Stay behind to help"]]),
+"3-restart":ownPlay("3v3","Restart: Pass Or Dribble In","Start quickly from the side.",["Ball down, look up","Friends find space","Dribble in if nobody is free"],[[50,70],[5,46],[66,42]],[5,46],
+ [[{0:[26,56],2:[60,28]},0,"Pass in"],[{},2,"Find the runner"],[{},[52,2]]]),
+"5-defend":ownDefence("5-121","Defend As A Diamond","One presses, the rest make the pitch small.",["Nearest presses","Others tuck in behind","Keeper stays ready"],[[50,92],[50,74],[24,54],[76,54],[50,38]],[24,34],
+ [[{2:[26,41],1:[40,66],3:[60,56],4:[40,42]},[50,28],"Press and tuck in"],[{4:[50,38],2:[32,54],3:[68,54],1:[52,68]},[78,36],"Ball moves: we move"],[{3:[75,43],1:[62,66],2:[42,56]},[76,46],"Show them wide"]]),
+"5-corner":ownPlay("5-121","Corner: Pull Back Low","Keep it on the floor and find the edge.",["Two runs to drag them","One waits on the edge","Side-foot finish"],[[50,92],[50,58],[3,3],[60,26],[48,18]],[3,3],
+ [[{4:[32,8],3:[62,9],1:[46,22]},1,"Pull it back"],[{},[52,0]]]),
+"5-defcorner":ownDefence("5-121","Defending Their Corner","Goal-side, watch ball and player.",["Keeper owns the goal","Mark goal-side","One picks up the edge"],[[50,95],[42,89],[58,89],[66,82],[50,74]],[97,97],
+ [[{1:[46,87],4:[58,80]},[60,86],"Attack the ball first"],[{4:[66,70],3:[50,76]},[75,68],"Clear wide and step out"]]),
+"5-throw":ownPlay("5-121","Side Restart: Down The Line","Check short, spin, go.",["Runner comes short first","Play it back inside","Third player goes"],[[50,92],[55,70],[38,58],[96,50],[75,36]],[96,50],
+ [[{4:[88,46]},4,"Come to the ball"],[{},1,"Inside"],[{4:[90,20]},4,"Spin and go"],[{2:[46,14]},2,"Across goal"],[{},[50,0]]]),
+"7-defend":ownDefence("7-231","Slide Across Together","Two lines, no gaps through the middle.",["Nearest presses","Line behind shuffles across","Far side tucks in"],[[50,92],[32,74],[68,74],[20,54],[50,56],[80,54],[50,36]],[20,32],
+ [[{3:[22,40],4:[40,52],5:[62,52],1:[28,68],2:[56,72]},[50,22],"Lock that side"],[{6:[50,30],3:[30,50],4:[50,50],5:[70,48]},[82,34],"Switch: slide over"],[{5:[80,42],4:[62,52],3:[42,54],2:[72,68],1:[48,72]},[82,46],"Stop the pass inside"]]),
+"7-corner":ownPlay("7-231","Corner: Near, Far, Edge","Three targets, ball kept low.",["Near runner goes first","Far runner arrives late","Edge player shoots"],[[50,92],[40,58],[62,60],[3,3],[50,24],[66,22],[44,17]],[3,3],
+ [[{6:[30,7],5:[60,9],4:[46,20]},4,"Low to the edge"],[{},[52,0]]]),
+"7-defcorner":ownDefence("7-231","Defending Their Corner","Everyone has a job.",["Keeper comes for what's theirs","Mark goal-side","Edge players ready to break"],[[50,95],[40,90],[60,90],[36,82],[50,80],[64,82],[52,66]],[97,97],
+ [[{2:[62,88],5:[66,80]},[62,86],"First to the ball"],[{3:[30,66],5:[76,68],6:[50,48],4:[52,70]},[76,66],"Clear and step up"]]),
+"7-throw":ownPlay("7-231","Side Restart: Three Options","Short, inside and long.",["One shows short","One offers inside","One runs long"],[[50,92],[50,74],[74,68],[35,48],[62,56],[97,48],[82,30]],[97,48],
+ [[{4:[84,52],6:[86,20]},4,"Short"],[{},2,"Back and inside"],[{},6,"Over the top, along the floor"],[{3:[42,14]},3,"Square it"],[{},[50,0]]]),
+"9-defend":ownDefence("9-323","Mid Block: Screen And Slide","Stay compact and win it wide.",["Front three block the middle","Midfield two slide together","Back three cover across"],[[50,92],[26,74],[50,77],[74,74],[36,58],[64,58],[18,42],[50,38],[82,42]],[20,28],
+ [[{6:[20,35],7:[40,36],4:[28,52],5:[52,56],1:[22,68],2:[44,74],3:[66,74]},[50,20],"Show them wide"],[{7:[50,30],6:[30,42],8:[74,38],4:[40,54],5:[64,54]},[82,32],"Slide as one"],[{8:[82,39],5:[70,50],4:[50,54],3:[76,68],2:[56,74],1:[36,72]},[82,46],"Win it here"]]),
+"9-corner":ownPlay("9-323","Corner: Split Runs","Start together, attack different spots.",["Bunch at the back post","Split on the signal","One holds for the break"],[[50,92],[38,56],[50,64],[3,3],[56,26],[62,22],[66,20],[60,18],[70,24]],[3,3],
+ [[{7:[42,8],6:[56,9],5:[64,14],4:[40,22],8:[74,16]},7,"Whip to the near side"],[{},[51,0]]]),
+"9-defcorner":ownDefence("9-323","Defending Their Corner","Zone the six-yard box, mark the runners.",["Two zone the posts","Markers stay goal-side","One stays high to break"],[[50,95],[38,90],[50,90],[62,90],[40,82],[54,81],[68,83],[50,70],[46,48]],[97,97],
+ [[{3:[64,87],5:[60,80]},[60,86],"Attack it"],[{8:[34,36],7:[60,68],4:[34,66]},[28,50],"Clear to the outlet"]]),
+"9-throw":ownPlay("9-323","Side Restart: Switch Out","Take it, then get away from the crowd.",["Short option","Play back to the spare","Switch to the far winger"],[[50,92],[55,74],[70,70],[82,64],[70,52],[97,46],[18,34],[62,28],[84,32]],[97,46],
+ [[{8:[88,40]},8,"Short"],[{},4,"Inside"],[{},2,"Back to the spare"],[{6:[12,22]},6,"Switch it"],[{7:[46,10]},7,"Cut back"],[{},[50,0]]])
+});
 /* ===== Match-day quick tactics ===== */
 const quickTactics=[
  {name:"🚀 Start fast",shape:"433",say:["Press their first pass","First ball forward","Win the first 50-50s"],plays:["high-press","win-and-go"]},
@@ -1078,12 +1120,12 @@ const quickTactics=[
 ];
 function tacticsFor(n){
  if(n===11)return quickTactics;
- const ids=Object.keys(presetLibrary).filter(id=>formations[presetLibrary[id].formation].length===n);
- const t=(name,say,i)=>({name,shape:presetLibrary[ids[i%ids.length]].formation,say,plays:[ids[i%ids.length]]});
- return[t("🚀 Start fast",["First look forward","Chase every ball together","Be brave"],n>3?ids.length-1:0),
-  t("🔥 They press us",["Spread out","Give the ball carrier two choices","Back is fine"],0),
-  t("🧱 They sit back",["Move it side to side","Take players on","Shoot when you see goal"],n>3?2:2),
-  t("🔁 Just conceded",["Heads up","Next pass simple","Enjoy it"],1)];
+ const t=(name,say,ids)=>({name,shape:presetLibrary[ids[0]].formation,say,plays:ids});
+ const defend=n+"-defend",go={3:"3-onetwo",5:"5-counter",7:"7-thirdman",9:"9-switch"}[n],out={3:"3-triangle",5:"5-buildout",7:"7-buildout",9:"9-buildout"}[n];
+ return[t("🚀 Start fast",["First look forward","Chase it together","Be brave"],[go]),
+  t("🔥 They press us",["Spread out","Give the ball carrier two choices","Back is fine"],[out]),
+  t("🛡️ They're attacking us",["Nearest goes to the ball","Others cover behind","Stay between ball and goal"],[defend]),
+  t("🔁 Just conceded",["Heads up","Next pass simple","Enjoy it"],[out,defend])];
 }
 function showTactic(t){
  const m=openModal('<h2></h2><ul></ul><button id="qShape">📐 Put us in this shape</button><h3>Plays for it</h3><div id="qPlays"></div><hr><button id="qBack">← Back</button>');
