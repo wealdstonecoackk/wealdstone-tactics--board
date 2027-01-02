@@ -1029,7 +1029,7 @@ function previewPreset(id){
  const m=document.getElementById("modal");m.classList.remove("hidden");
  const title=s.title||id, note=s.notes||"Coaching pattern designed for clear movement and decision-making.";
  const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
- m.innerHTML='<h2>🎬 '+esc(title)+'</h2><div class="preview-card"><strong>WHY</strong><p>'+esc(s.why||note)+'</p><strong>COACHING POINTS</strong><ul>'+(s.points||[]).map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></div><button id="pLoad" class="primary-action">▶ Load & Play</button> <button id="pBack">← Back</button>';
+ m.innerHTML='<h2>🎬 '+esc(title)+'</h2><div class="preview-card"><strong>WHY</strong><p>'+esc(s.why||note)+'</p>'+(window.Dugout?.headingNote(title+" "+(s.points||[]).join(" "))?'<p style="color:#ffd84d">⚠️ '+window.Dugout.headingNote(title+" "+(s.points||[]).join(" "))+'</p>':'')+'<strong>COACHING POINTS</strong><ul>'+(s.points||[]).map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></div><button id="pLoad" class="primary-action">▶ Load & Play</button> <button id="pBack">← Back</button>';
  m.querySelector("#pLoad").onclick=()=>{stopPlayback();loadPreset(id);document.getElementById("pitch").scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>{if(!playing)play()},700)};
  m.querySelector("#pBack").onclick=library;
 }
@@ -1323,7 +1323,8 @@ function loadSaved(play){
  try{restore(play.data);persist();msg("LOADED • "+play.name)}catch(_){history.pop();msg("THAT PLAY COULD NOT BE LOADED")}
 }
 function matchDay(){
- const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><h3>What\'s happening?</h3><div id="mdQuick" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
+ const d=readMatch(),m=openModal('<h2>📋 Match Day</h2><button id="mdCentre" class="primary-action" style="width:100%">⏱ Match centre: clock, subs and score</button><h3>What\'s happening?</h3><div id="mdQuick" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"></div><h3 id="mdShape"></h3><div id="mdXI"></div><h3>Plays for today</h3><div id="mdPlays"></div><button id="mdAdd">＋ Add a play</button><h3>Team talk</h3><textarea id="mdNotes" rows="5" style="width:100%;font-size:16px;-webkit-user-select:text;user-select:text" placeholder="Three things for today…"></textarea><hr><button id="mdClose">Close</button>');
+ m.querySelector("#mdCentre").onclick=()=>window.Dugout?.matchCentre();
  m.querySelector("#mdShape").textContent="Shape: "+(formations[formation]?.name||formation.split("").join("-"));
  const xi=m.querySelector("#mdXI");xi.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:14px";
  players.forEach((p,i)=>{const e=document.createElement("div");e.textContent=window.shirtNumber(i)+"  "+names[i];xi.appendChild(e)});
@@ -1351,7 +1352,7 @@ function matchDay(){
 }
 function sendBackup(){
  const list=readPlays();if(!list){msg("SAVED PLAYS COULD NOT BE READ");return}
- const text=JSON.stringify({app:"wealdstone-coach",version:1,plays:list,matchDay:readMatch()});
+ const text=JSON.stringify({app:"wealdstone-coach",version:1,plays:list,matchDay:readMatch(),season:window.Dugout?.export()});
  const file=new File([text],"grassroots-dugout-plays.json",{type:"application/json"});
  const download=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg("BACKUP SAVED TO YOUR DOWNLOADS • "+list.length+" PLAYS")};
  /* some phones will not share .json, so share it as a text file */
@@ -1374,9 +1375,9 @@ function addBackup(text){
  const mine=readMatch(),theirs=data.matchDay||{};
  (Array.isArray(theirs.plays)?theirs.plays:[]).forEach(p=>{if(!p||!p.label)return;const label=p.kind==="mine"?renamed[p.label]||p.label:p.label;if(!mine.plays.some(q=>q.kind===p.kind&&q.label===label))mine.plays.push({...p,label})});
  if(!mine.notes&&theirs.notes)mine.notes=String(theirs.notes);
- writeMatch(mine);load();msg(added+" PLAY"+(added===1?"":"S")+" ADDED");
+ writeMatch(mine);if(data.season)window.Dugout?.merge(data.season);load();msg(added+" PLAY"+(added===1?"":"S")+" ADDED");
 }
-window.WB={matchDay,step:toggleStepping,edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
+window.WB={drill:id=>drillPreview(id),matchDay,step:toggleStepping,edit:editPlay,state:boardInfo,run:runPlan,say:msg,replay:replayFromStart,name:i=>names[i]||"",stop:()=>stopPlayback()};
 window.addEventListener("pageshow",()=>{ensureBoardIntegrity();ball.style.display="flex";setBall(ballPos.x,ballPos.y);players.forEach(renderPlayer);draw()});
 window.addEventListener("resize",()=>{if(boardBooted){ensureBoardIntegrity();players.forEach(renderPlayer);draw()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
