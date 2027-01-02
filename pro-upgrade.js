@@ -10,7 +10,7 @@ function boot(){
   .pro-shell{display:contents}
   .cm-bar{display:grid;gap:6px;position:sticky;bottom:0;z-index:40;background:#0d1117;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
   .cm-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.cm-tools button{min-width:0;min-height:50px;padding:3px 0;font-size:12px;font-weight:800}.cm-tools button b{display:block;font-size:18px}
-  .cm-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.cm-nav button{min-width:0;min-height:58px;padding:4px 0;border:0;border-radius:12px;color:#fff}.cm-nav b{display:block;font-size:20px}.cm-nav em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
+  .cm-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cm-nav button{min-width:0;min-height:58px;padding:4px 0;border:0;border-radius:12px;color:#fff}.cm-nav b{display:block;font-size:20px}.cm-nav em{font-style:normal;font-size:14px;font-weight:900;white-space:nowrap}
   .cm-nav .n1{background:#1858b5}.cm-nav .n2{background:#a4161a}.cm-nav .n3{background:#12753a}.cm-nav .n4{background:#3a4553}
   .cm-tools button.active{border-color:#ffd84d;background:#3a3410;box-shadow:inset 0 0 0 1px #ffd84d}
   #cmShade{position:fixed;inset:0;background:#000a;z-index:89}
@@ -39,35 +39,31 @@ function boot(){
  const b=(id,label,cls)=>'<button data-do="'+id+'"'+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
  const shell=document.createElement("section");shell.className="pro-shell";
  const tile=(id,icon,label,hint)=>'<button data-do="'+id+'"><i>'+ico(id)+'</i><span><strong>'+label+'</strong><small>'+hint+'</small></span></button>';
- const group=(title,tiles)=>'<h3>'+title+'</h3><div class="cm-tiles">'+tiles.join("")+'</div>';
- const page=(id,html)=>'<div class="cm-page" data-page="'+id+'">'+html+'</div>';
- const main=(id,label,hint)=>'<div class="cm-tiles cm-main">'+tile(id,"",label,hint)+'</div>';
+ const page=(id,first,extra)=>'<div class="cm-page" data-page="'+id+'"><div class="cm-list">'+first.join("")+'</div>'+
+  (extra?'<button type="button" class="cm-extra-btn" aria-expanded="false">More ▾</button><div class="cm-list cm-extra" hidden>'+extra.join("")+'</div>':'')+'</div>';
  shell.innerHTML='<div class="cm-bar">'+
   '<div class="cm-tools">'+b("select","<b>"+ico("select")+"</b>Move")+b("pass","<b>"+ico("pass")+"</b>Pass")+b("run","<b>"+ico("run")+"</b>Run")+b("record","<b>"+ico("record")+"</b>Record")+b("play","<b>"+ico("play")+"</b>Play")+b("undo","<b>"+ico("undo")+"</b>Undo")+'</div>'+
-  '<div class="cm-nav">'+[["plays","library","Plays","n1"],["match","matchDay","Match","n2"],["train","training","Training","n3"],["team","teamSheet","Team","n4"],["board","more","Board","n4"]].map(([tab,icon,text,cls])=>'<button data-tab="'+tab+'" class="'+cls+'"><b>'+ico(icon)+'</b><em>'+text+'</em></button>').join("")+'</div></div>'+
+  '<div class="cm-nav">'+[["team","teamSheet","Team","n4"],["train","training","Training","n3"],["plays","library","Plays","n1"],["match","matchDay","Match","n2"]].map(([tab,icon,text,cls])=>'<button data-tab="'+tab+'" class="'+cls+'"><b>'+ico(icon)+'</b><em>'+text+'</em></button>').join("")+'</div></div>'+
   '<div id="cmShade" hidden></div>'+
-  '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2 id="cmTitle">Plays</h2><button type="button" id="cmClose">✕ Close</button></div>'+
-  page("plays",
-   main("library","Play library","Ready-made plays for your team size")+
-   group("Your own",[tile("myPlays","📂","My plays","Ones you saved"),tile("save","💾","Save","Keep this play"),tile("fix","✏️","Edit play","Drag to correct it"),tile("video","🎥","Share video","Send it to the lads")])+
-   group("While it plays",[tile("stepping","⏯","Step by step","Stop after each pass"),tile("speed","⏩","Speed 1×","Tap to change")])+
-   group("Ideas",[tile("ai","🧠","AI coach","What's on from here"),tile("smartMenu","⚡","Smart play","Make a move for me")]))+
-  page("match",
-   main("matchCentre","Match centre","Clock, subs, score")+
-   group("Before and after",[tile("matchDay","📋","Game plan","Tactics and team talk"),tile("season","📊","Season","Results and minutes")])+
-   group("Show the team",[tile("show","📺","Full screen","Big pitch, just play")]))+
-  page("train",
-   main("sessionPlan","Session plan","Tonight's training, timed")+
-   group("Pick your own",[tile("training","🏋️","Drills","Warm ups to cool down")]))+
+  '<div id="cmMore" role="dialog" aria-label="Menu" hidden><div class="cm-top"><h2 id="cmTitle">Team</h2><button type="button" id="cmClose">✕ Close</button></div>'+
   page("team",
-   group("Your team",[tile("ageGroup","🎂","Age group","Format and rules"),tile("teamSheet","👥","Team names","Names and numbers")])+
-   group("Shape",[tile("formationMenu","📐","Formation","Players and shape")]))+
+   [tile("ageGroup","","Age group","Start here: sets format and rules"),tile("teamSheet","","Team names","Names and shirt numbers"),tile("formationMenu","","Formation","Players each side and shape")])+
+  page("train",
+   [tile("sessionPlan","","Session plan","Tonight's training, timed"),tile("training","","Drills","Pick your own")])+
+  page("plays",
+   [tile("library","","Play library","Ready-made plays"),tile("myPlays","","My plays","Ones you saved"),tile("save","","Save this play","Keep what's on the board")],
+   [tile("fix","","Edit play","Drag to correct it"),tile("video","","Share video","Send it to the lads"),tile("stepping","","Step by step","Stop after each pass"),tile("speed","","Speed 1×","Tap to change"),tile("smartMenu","","Smart play","Make a move for me"),tile("ai","","AI coach","What's on from here")])+
+  page("match",
+   [tile("matchDay","","Game plan","Before: tactics and team talk"),tile("matchCentre","","Match centre","During: clock, subs, score"),tile("season","","Season","After: results and minutes")],
+   [tile("show","","Full screen","Big pitch to show the team")])+
   page("board",
-   group("Add to the pitch",[tile("opp","➕","Add opponent","Tap the pitch"),tile("pressMenu","🔴","Their press","Add their shape"),tile("ball","⚽","Move ball","Tap the pitch"),tile("freeze","🔒","Lock board","Stop accidental moves")])+
-   group("Fix it",[tile("redo","↷","Redo","Bring it back"),tile("clear","🧹","Clear lines","Keep the players"),tile("reset","⌂","Reset players","Back to shape"),tile("newSession","🆕","Start again","Empty the board")]))+
+   [tile("clear","","Clear lines","Keep the players"),tile("reset","","Reset players","Back to shape"),tile("opp","","Add opponent","Tap the pitch"),tile("pressMenu","","Their press","Add their whole shape")],
+   [tile("ball","","Move ball","Tap the pitch"),tile("freeze","","Lock board","Stop accidental moves"),tile("redo","","Redo","Bring it back"),tile("newSession","","Start again","Empty the board")])+
   '</div>'+
  '<div id="proAiPanel" hidden></div>';
  pitch.after(shell);
+ const tools_=document.createElement("button");tools_.type="button";tools_.id="boardTools";tools_.innerHTML=ico("more");tools_.setAttribute("aria-label","Board tools");
+ document.querySelector("header.top").appendChild(tools_);
  /* Record the current play to a video file: the board is redrawn on a canvas frame by frame. */
  let busy=false;
  /* Broadcast look: drawn pitch and club shirts. The video export uses the same shapes. */
@@ -116,8 +112,14 @@ function boot(){
   #cmMore[hidden],.cm-page[hidden]{display:none}
   .cm-top{border-bottom:1px solid #2c3644;margin-bottom:10px}
   #cmMore h3{margin:18px 2px 8px;font-size:12px;letter-spacing:1.2px;color:#9fb0c6}
-  .cm-main button{grid-column:1/-1;min-height:84px;background:#1858b5;border-color:#6ea8ff;padding:12px 16px;gap:14px}
-  .cm-main i{font-size:32px}#cmMore .cm-main i{color:#fff}.cm-main strong{font-size:19px!important}#cmMore .cm-main small{color:#dbe8ff;font-size:13px}
+  header.top{position:relative}#boardTools{position:absolute;right:2%;top:50%;transform:translateY(-50%);width:44px;min-height:40px;font-size:22px;padding:0}
+  .cm-list{display:grid;gap:8px;counter-reset:step}.cm-list[hidden]{display:none}
+  .cm-list button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px;text-align:left;border-radius:12px;background:#1d2530;border:1px solid #39455a}
+  .cm-list button.active{border-color:#ffd84d;background:#3a3410}
+  .cm-list i{display:none}.cm-list strong{display:block;font-size:17px}.cm-list small{display:block;font-size:12px;font-weight:600;color:#aab6c6}
+  .cm-page>.cm-list:first-child button:before{counter-increment:step;content:counter(step);flex:0 0 30px;height:30px;border-radius:50%;background:#1858b5;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .cm-page[data-page="board"]>.cm-list button:before{display:none}
+  .cm-extra-btn{display:block;width:100%;margin:10px 0 8px;min-height:46px;font-size:15px;background:none}
   #modal{border-radius:18px;padding:14px 14px 24px}
   #modal [data-training]{display:block;width:100%;margin:0 0 6px;text-align:left;padding:10px 14px}
   #modal h2{margin-top:6px}
@@ -321,9 +323,12 @@ function boot(){
  const el=id=>document.getElementById(id),speeds=[1,1.5,2,0.5];let speed=0,playerView=false;
  const setMore=open=>{el("cmMore").hidden=el("cmShade").hidden=!open;if(open)el("cmMore").scrollTop=0};
  const closeMore=()=>setMore(false);
+ el("boardTools")?.addEventListener("click",()=>openTab("board"));
  const openTab=tab=>{
   shell.querySelectorAll(".cm-page").forEach(p=>p.hidden=p.dataset.page!==tab);
-  el("cmTitle").textContent={plays:"Plays",match:"Match",train:"Training",team:"Team",board:"Board"}[tab];
+  shell.querySelectorAll(".cm-extra").forEach(x=>x.hidden=true);
+  shell.querySelectorAll(".cm-extra-btn").forEach(x=>{x.textContent="More ▾";x.setAttribute("aria-expanded","false")});
+  el("cmTitle").textContent={plays:"Plays",match:"Match",train:"Training",team:"Team",board:"Board tools"}[tab];
   setMore(true);
  };
  el("cmClose")?.addEventListener("click",closeMore);
@@ -337,6 +342,8 @@ function boot(){
   const s=document.getElementById("showPlay");if(s)s.textContent=on?"⏸ Pause":"▶ Play"},150);
  shell.addEventListener("click",e=>{
   if(e.target.id==="cmShade")return closeMore();
+  const more=e.target.closest(".cm-extra-btn");
+  if(more){const list=more.nextElementSibling;list.hidden=!list.hidden;more.textContent=list.hidden?"More ▾":"Less ▴";more.setAttribute("aria-expanded",!list.hidden);return}
   const tab=e.target.closest("[data-tab]");if(tab)return openTab(tab.dataset.tab);
   const btn=e.target.closest("[data-do]");if(!btn)return;const id=btn.dataset.do;
   if(id!=="speed"&&id!=="stepping")closeMore();

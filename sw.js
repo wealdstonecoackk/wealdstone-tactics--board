@@ -1,5 +1,5 @@
 /* Fresh copy when there is signal, saved copy when there isn't (or it is crawling). */
-const CACHE="grassroots-dugout-v64";
+const CACHE="grassroots-dugout-v65";
 const ASSETS=["./","./index.html","./manifest.json","./icon.svg","./icon-180.png","./icon-192.png","./icon-512.png","./pro-upgrade.js","./ai-decision.js","./smart-upgrade.js"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
